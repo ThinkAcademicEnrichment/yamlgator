@@ -1,6 +1,6 @@
 single-key:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     a:
@@ -39,7 +39,7 @@ single-key:
 
 list-of-trees:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     a:
@@ -150,7 +150,7 @@ deep-var-trees:
 
 basic:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     key-a:
@@ -179,7 +179,7 @@ basic:
 
 dashes:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     key-a:
@@ -226,7 +226,7 @@ dashes:
 
 hierarchical-substitutions:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     config:
@@ -292,7 +292,7 @@ hierarchical-substitutions:
 
 keychains:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     config:
@@ -325,7 +325,7 @@ keychains:
 
 lists:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     key-a:
@@ -378,7 +378,7 @@ lists:
 
 pathvalue-list:
   transformer:
-    YAMLTransformer
+    - YAMLTransformer
   skip: n
   input:
     pathvalue-list:
@@ -411,7 +411,7 @@ pathvalue-list:
 
 missing-keys:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     config:
@@ -483,7 +483,7 @@ missing-keys:
 
 dfs-sub:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     config:
@@ -501,7 +501,7 @@ dfs-sub:
 
 dfs-sub-2:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   skip: n
   input:
     a-key:
@@ -535,10 +535,11 @@ at-list-vars:
         ))@
       b2:
         )){@}
+#      Notice the slice index must follow a slash for lists!
       g:
-        )){a}[0]
+        )){a/}[0]
       h:
-        )){))@[-1]/a}[1]
+        )){))@[-1]/a/}[1]
       i:
         ))x[23]
       j:
@@ -560,7 +561,7 @@ at-list-vars:
 
 at-vars:
   transformer:
-    AtTransformer
+    - AtTransformer
   skip: n
   input:
     config:
@@ -742,7 +743,7 @@ at-bugs:
         # bug in ebuild: workdir uses MarkupSafe instead of markupsafe 
         emerge --noreplace --oneshot ))x-emerge-default-opts \=dev-python/markupsafe-3.0.2-r99
 
-        TO_BUILD="))pkgs-to-build"
+        TO_BUILD="))pkgs-to-build/"
         emerge --noreplace --oneshot ))x-emerge-default-opts $TO_BUILD
 
         gcc-config 1
@@ -765,7 +766,7 @@ at-bugs:
 
 path-strings:
   transformer:
-    ValueTransformer
+    - ValueTransformer
   input:
     project-name: xtoo-simple-project
     work-dir: /mnt/xtoo2
@@ -811,7 +812,7 @@ secret-keys:
 
 plaintext:
   transformer:
-    PlainTextTransformer
+    - PlainTextTransformer
   input:
     a: ./../../YAMLator/plaintext#
   output:
