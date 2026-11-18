@@ -18,7 +18,7 @@ class DEBUG:
     BangTransformer = False
     ImportTransformer = False
 
-    ForTransformer = False
+    ForTransformer = False 
 
 from .Transformer import Transformer,TransformerException
 from .KeyTransformer import KeyTransformer,KeyTransformerUtility
