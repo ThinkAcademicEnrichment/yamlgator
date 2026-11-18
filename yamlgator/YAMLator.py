@@ -7,13 +7,13 @@ from .constants import *
 
 
 DEFAULT_UTILITIES= {
-    ForKeyTransformerUtility.name:ForKeyTransformerUtility, 
     AtTransformerUtility.name:AtTransformerUtility,
     ValueTransformerUtility.name:ValueTransformerUtility,
     ImportTransformerUtility.name:ImportTransformerUtility,
     BangTransformerUtility.name:BangTransformerUtility,
     YAMLTransformerUtility.name:YAMLTransformerUtility,
     KeyTransformerUtility.name:KeyTransformerUtility,
+    ForKeyTransformerUtility.name:ForKeyTransformerUtility, 
     IfKeyTransformerUtility.name:IfKeyTransformerUtility,
     IfTransformerUtility.name:IfTransformerUtility,
     PlainTextTransformerUtility.name:PlainTextTransformerUtility,
