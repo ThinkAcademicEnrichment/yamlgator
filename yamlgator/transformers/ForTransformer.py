@@ -63,7 +63,7 @@ class ForKeyTransformer(KeyTransformer):
     def _pre_evaluate(self, node, keychain):
         if DEBUG.ForTransformer:
             ic()
-            ic(node)
+            # ic(node)
             ic(keychain)
 
         if self._do_not_evaluate(node, keychain):
@@ -117,7 +117,9 @@ class ForKeyTransformer(KeyTransformer):
             ic(_for_body_tree.print())
 
         _unrolls = []
-        for _loop_val in _loop_vals:
+
+        # never sub in empty values
+        for _loop_val in filter(lambda x:x,_loop_vals):
             _unrolls.append(_for_body_tree.copy())
 
             ValueTransformer(
