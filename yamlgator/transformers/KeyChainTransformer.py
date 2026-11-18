@@ -28,11 +28,19 @@ class KeyChainTransformer(Transformer):
                 _msg = f'NOT EVALUATING {keychain}'
                 ic(_msg)
             return True
+        # avoid ifs
         elif keychain and any(list(map(lambda key:key.startswith('))?'),keychain))):
             if DEBUG.KeyChainTransformer:
                 _msg = f'NOT EVALUATING {keychain}'
                 ic(_msg)
             return True
+        #avoid fors
+        elif keychain and any(list(map(lambda key:key.startswith('))$'),keychain))):
+            if DEBUG.KeyChainTransformer:
+                _msg = f'NOT EVALUATING {keychain}'
+                ic(_msg)
+            return True
+
         return False
 
     def _match(self, line):
