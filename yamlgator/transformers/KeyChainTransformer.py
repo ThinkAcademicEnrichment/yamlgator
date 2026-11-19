@@ -142,12 +142,20 @@ class KeyChainTransformer(Transformer):
                     _msg = "disallowing tree sub"
                     ic(_msg)
                 _substitution_value = None
+
         elif isinstance(_substitution_value, list):
             if _str_op:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
                 _substitution_value = repr(yaml.dump(_substitution_value))
+
+        elif isinstance(_substitution_value, str):
+            if _str_op:
+                if DEBUG.KeyChainTransformer:
+                    _msg = 'Found a string op #'
+                    ic(_msg)
+                _substitution_value = repr(_substitution_value)
 
         if _slice is not None:
             if DEBUG.KeyChainTransformer:
