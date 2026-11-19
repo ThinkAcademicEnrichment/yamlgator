@@ -17,6 +17,7 @@ basic-lists:
       g: ))a/
       h: ))#a
       i: ))#a/
+
   output:
     config:
       b: value_0

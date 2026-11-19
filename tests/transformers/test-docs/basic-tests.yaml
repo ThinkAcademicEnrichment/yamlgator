@@ -21,7 +21,9 @@ single-key:
     j:
       ))h[7:]
     k:
-      ))#a
+      ))#a is a yaml str representation
+    l:
+      ))#a/b
 
   output:
     d:
@@ -39,7 +41,8 @@ single-key:
       hello
     j:
       world
-    k: '''a:\n  b: B\n  c: C\n''' 
+    k: '''a:\n  b: B\n  c: C\n'' is a yaml str representation'  
+    l: '''B'''
 
 list-of-trees:
   transformer:
