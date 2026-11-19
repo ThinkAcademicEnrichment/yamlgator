@@ -15,6 +15,8 @@ basic-lists:
         )){c/d/}[1]
       f: ))a/[2]
       g: ))a/
+      h: ))#a
+      i: ))#a/
   output:
     config:
       b: value_0
@@ -24,3 +26,7 @@ basic-lists:
        - value_0
        - value_1
        - value_2
+      h: 
+        '''a:\n- value_0\n- value_1\n- value_2\n'''
+      i:
+        '''- value_0\n- value_1\n- value_2\n'''
