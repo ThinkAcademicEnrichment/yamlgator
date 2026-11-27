@@ -492,12 +492,6 @@ class YAMLator(YAMLatorObjectDB, Tree):
             else:
                 issues = utility.validate()
 
-            # sig = inspect.signature(utility.validate)
-            # if "scan" in sig.parameters:
-            #     issues = utility.validate(scan=scan, include_syntax=False)
-            # else:
-            #     issues = utility.validate()
-
             all_issues.extend(issues)
 
         return all_issues
