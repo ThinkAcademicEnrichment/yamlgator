@@ -303,3 +303,13 @@ test-14:
         --enable-languages=c,c++
         --with-float=hard
         --with-cpu=arm926ej-s 
+test-15:
+  input:
+    is-prod: y 
+    prod-site:
+      ))?{ is-prod :'[https://mcshell.org:443](https://mcshell.org:443)' :'[http://127.0.0.1:8000](http://127.0.0.1:8000)' }
+  output:
+    is-prod: y
+    prod-site:
+      '[https://mcshell.org:443](https://mcshell.org:443)'
+

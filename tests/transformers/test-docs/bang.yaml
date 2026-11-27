@@ -1,2 +1,7 @@
-test-1:
+# Exposes greedy '))!.*\)' swallowing two calls and a trailing parenthetical
+bang-multiple-on-line:
   input:
+    pair: "))!short_uuid()-))!short_uuid() (generated)"
+
+  output:
+    pair: "SHORTUUID-SHORTUUID (generated)"

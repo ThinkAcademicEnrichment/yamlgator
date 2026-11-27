@@ -246,6 +246,16 @@ test-10:
     correct:
       1
 
+# Exposes missing '/?' on IfKeyTransformer.match_regex and quoted '}' in condition
+if-key-quoted-brace:
+  input:
+    brace: "}"
+    ))?{ brace == '}' }/:
+      yes:
+        matched: true
+  output:
+    brace: "}"
+    matched: true
 #test-10:
 #  input:
 #    project-type: host

@@ -1,0 +1,79 @@
+list-of-trees-valid:
+  skip: n
+  input:
+    a:
+      b: B
+      c: C
+    d:
+      e: E
+      f: F
+    g:
+      - )){a/}
+      - )){d/}
+    h:
+      - ))a
+      - ))d
+    i:
+      j:
+        - )){a/b}
+        - )){d/e}
+
+quoted-colon-in-if-valid:
+  skip: n
+  input:
+    is-prod: y
+    endpoint: ))?{ is-prod :'https://mcshell.org:443' :'http://127.0.0.1:8000' }
+
+unclosed-brace-error:
+  skip: n
+  input:
+    bad: )){server/host
+  expect_errors:
+    - "Unclosed '{'"
+
+invalid-slice-step-zero:
+  skip: n
+  input:
+    text: hello
+    bad: ))text[::0]
+  expect_errors:
+    - "Invalid slice or context keychain"
+
+circular-dependency-error:
+  skip: n
+  input:
+    service-a:
+      endpoint: https://api.example.com/)){service-b/path}
+    service-b:
+      path: v2/data/)){service-c/assets}
+    service-c:
+      assets: static/)){service-a/endpoint}
+  expect_errors:
+    - "Circular dependency"
+
+misplaced-for-in-value:
+  skip: n
+  input:
+    bad: ))${site in site-list}
+  expect_errors:
+    - "only valid in key position"
+
+ambiguous-unbraced-at:
+  skip: n
+  input:
+    config:
+      pkg-versions:
+        linux: 6.4.12
+    linux:
+      ver: ))config/pkg-versions/))@[-1]
+  expect_errors:
+    - "pass-order dependent"
+
+unambiguous-braced-at:
+  skip: n
+  input:
+    config:
+      pkg-versions:
+        linux: 6.4.12
+    linux:
+      ver: )){config/pkg-versions/))@[-1]}

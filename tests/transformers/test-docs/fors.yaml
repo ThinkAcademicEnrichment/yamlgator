@@ -19,7 +19,7 @@ test-1:
     primary-domains:
       ))${site in site-list}:
         ))site:
-          ))site/.))))site//top-level-domains/[0]
+          ))site/.))sites/))site//top-level-domains/[0]
 
     ))${site in site-list}:
       ))site/-openrc:
@@ -31,12 +31,12 @@ test-1:
 
     ))${site-name in site-list}/:
       caddy-conf: |
-        www.)){primary-domains/))site-name} {
+        www.))primary-domains/))site-name {
           import access_log
-          redir https://)){primary-domains/))site-name}{uri} permanent
+          redir https://))primary-domains/))site-name{uri} permanent
         }
 
-        )){primary-domains/))site-name} {
+        ))primary-domains/))site-name {
           import access_log
 
           handle_path /media/* {
@@ -47,8 +47,9 @@ test-1:
             root * /var/www/))site-name//static
             file_server
           }
-          reverse_proxy 127.0.0.1:)){sites/))site-name//proxy-port}
+          reverse_proxy 127.0.0.1:))sites/))site-name//proxy-port
         }
+
   output:
     sites:
       mcshell:

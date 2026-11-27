@@ -1,3 +1,7 @@
+from yamlgator import YAMLator
+from yamlgator.transformers import ImportTransformer
+from yamlgator.transformers import AtTransformer
+import unittest
 from yamlgator.transformers import ValueTransformer
 from tests import *
 
@@ -128,11 +132,9 @@ class TestTransformer(unittest.TestCase):
 
             self._is_confluent(_test_tree.get('input/').copy(), _output_tree)
 
-
     @debug_on(Exception)
     def test_context(self):
         _tests_yaml = self.tests_dir.joinpath('context.yaml')
-
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
         for _test_name in _tests_tree.keys():
@@ -141,14 +143,22 @@ class TestTransformer(unittest.TestCase):
             _skip = _test_tree.uget('skip', 'n')
             if not _skip == 'y':
                 _input_tree = _test_tree.get('input/').copy()
+                # import data if required
+                ImportTransformer(_input_tree).evaluate()
                 _output_tree = _input_tree.copy()
                 _output_tree.overlay(_test_tree.get('output/').copy())
-                ValueTransformer(_input_tree).evaluate()
+                _last_tree = Tree()
+                # to test nested keys
+                while _last_tree != _input_tree:
+                    _last_tree = _input_tree.copy()
+                    ValueTransformer(_input_tree).evaluate()
+
                 self.assertEqual(_input_tree, _output_tree)
             else:
                 print(f"Skipping context:{-_test_name}")
 
             self._is_confluent(_test_tree.get('input/').copy(), _output_tree)
+
     @debug_on(Exception)
     def test_import(self):
         _tests_yaml = self.tests_dir.joinpath('imports.yaml')
@@ -236,7 +246,6 @@ class TestTransformer(unittest.TestCase):
         _tests_yaml = self.tests_dir.joinpath('if-at-vars.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
-
         for _test_name in _tests_tree.keys():
             # print(f"\n{_test_name}")
             _test_tree = _tests_tree.get(_test_name)
@@ -260,6 +269,7 @@ class TestTransformer(unittest.TestCase):
         _tests_yaml = self.tests_dir.joinpath('fors.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
+            _tests_tree.validate()
 
         for _test_name in _tests_tree.keys():
             print(f"\ntest_fors:{_test_name}")
@@ -275,6 +285,27 @@ class TestTransformer(unittest.TestCase):
                 # self._is_confluent_with(_test_tree.get('input/').copy(), _output_tree,transforms=['transform_ats','transform_ifs','transform_values'])
             else:
                 print(f'skipping: {_test_name}')
+
+    @debug_on(Exception)
+    def test_bangs(self):
+        _tests_yaml = self.tests_dir.joinpath('bang.yaml')
+
+        with _tests_yaml.open('r') as f:
+            _tests_tree = YAMLator.load(f)
+
+        for _test_name in _tests_tree.keys():
+            # print(f"\n{_test_name}")
+            _test_tree = _tests_tree.get(_test_name)
+
+            _input_tree = _test_tree.get('input/').copy()
+            _output_tree = _test_tree.get('input/').copy()
+            _output_tree.overlay(_test_tree.get('output/'))
+            class BangTester(YAMLator):
+                def short_uuid(self):
+                    return "SHORTUUID"
+
+            BangTransformer(BangTester(_input_tree)).evaluate()
+            self.assertEqual(_input_tree.odict,_output_tree.odict)
 
 
 if __name__ == '__main__':

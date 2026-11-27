@@ -17,6 +17,7 @@ basic-lists:
       g: ))a/
       h: ))#a
       i: ))#a/
+      j: )){a/}
 
   output:
     config:
@@ -31,3 +32,7 @@ basic-lists:
         '''a:\n- value_0\n- value_1\n- value_2\n'''
       i:
         '''- value_0\n- value_1\n- value_2\n'''
+      j:
+       - value_0
+       - value_1
+       - value_2
