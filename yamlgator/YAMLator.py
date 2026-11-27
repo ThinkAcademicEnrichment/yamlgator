@@ -4,14 +4,16 @@ from .tree import *
 from .transformers import *
 from .objdb import *
 from .constants import *
+from .validators.AbstractValidator import AbstractValidator,scan_tree, syntax_results
 
+import inspect
 
 DEFAULT_UTILITIES= {
-    AtTransformerUtility.name:AtTransformerUtility,
     ValueTransformerUtility.name:ValueTransformerUtility,
+    AtTransformerUtility.name:AtTransformerUtility,
     ImportTransformerUtility.name:ImportTransformerUtility,
-    BangTransformerUtility.name:BangTransformerUtility,
     YAMLTransformerUtility.name:YAMLTransformerUtility,
+    BangTransformerUtility.name:BangTransformerUtility,
     KeyTransformerUtility.name:KeyTransformerUtility,
     ForKeyTransformerUtility.name:ForKeyTransformerUtility, 
     IfKeyTransformerUtility.name:IfKeyTransformerUtility,
@@ -463,6 +465,8 @@ class YAMLator(YAMLatorObjectDB, Tree):
         a gradual rollout of the validation framework, safely ignoring any
         utilities that have not yet implemented the `validate()` method.
 
+        Runs syntax validation once, then dispatches semantic validation to each utility.
+
         Args:
             context_tree (YAMLator, optional): An external context tree to be
                 used for cross-file validation. Defaults to None.
@@ -471,15 +475,31 @@ class YAMLator(YAMLatorObjectDB, Tree):
             list: A consolidated list of all warning and error strings found
                 by the validators.
         """
-        all_issues = []
+        # Phase 1: Single-pass EBNF scan + syntax errors
+        scan = scan_tree(self)
+        all_issues = list(syntax_results(scan))
+
+        # Phase 2: Modular semantic validation per utility
         for utility_name in DEFAULT_UTILITIES.keys():
             utility = getattr(self, utility_name)(context_tree=context_tree)
-            if hasattr(utility, 'validate'):
-                if _DEBUG.VALIDATE:
-                    _msg = f"running {utility_name} validation"
-                    ic(_msg)
+            if not hasattr(utility, "validate"):
+                continue
+            if _DEBUG.VALIDATE:
+                ic(f"running {utility_name} validation")
+
+            if isinstance(utility, AbstractValidator):
+                issues = utility.validate(scan=scan, include_syntax=False)
+            else:
                 issues = utility.validate()
-                all_issues.extend(issues)
+
+            # sig = inspect.signature(utility.validate)
+            # if "scan" in sig.parameters:
+            #     issues = utility.validate(scan=scan, include_syntax=False)
+            # else:
+            #     issues = utility.validate()
+
+            all_issues.extend(issues)
+
         return all_issues
 
     def check_subs(self):
