@@ -35,6 +35,10 @@ FALSE_VALUES = \
     + ("false","False","FALSE",)\
     + ("off","Off","OFF")
 
+# OP = re.escape(KEY_OR_KEYCHAIN_OP)
+# LB = re.escape(KEYCHAIN_LEFT_BOUND)
+# RB = re.escape(KEYCHAIN_RIGHT_BOUND)
+# SEP = re.escape(KEYCHAIN_SEP)
 
 class REGEXES:
 
@@ -48,15 +52,22 @@ class REGEXES:
     PATH_TYPE_KEY = rf'{KEY}-(?:path|dir)$'
     URL_TYPE_KEY = rf'{KEY}-url$'
 
-    LIST_INDEX = r'\d+'
+    # LIST_INDEX = r'\d+'
     # SLICE = r'\:?\-?\d+\:?'
     SLICE = r':?-?\d+:?'
     DATA_INDEX = rf'{KEYCHAIN}{KEY}/?|{SLICE}'
-    POSIX_RELATIVE = r'\./(?:[^\0/]+/?)*[^#]'
-    POSIX_ABSOLUTE = r'/(?:[^\0/]+/?)*[^#]'
+    # POSIX_RELATIVE = r'\./(?:[^\0/]+/?)*[^#]'
+    # POSIX_ABSOLUTE = r'/(?:[^\0/]+/?)*[^#]'
 
-    AT = r'@(?:\[-?\d+\])?'
-    AT_EXP = r'@(?:\[(-?)(\d+)\])?'
+    # AT = r'@(?:\[-?\d+\])?'
+    # AT_EXP = r'@(?:\[(-?)(\d+)\])?'
+
+    # BANG = r'(?:!.*\))'
+    # BANG_EXP = r'(?:!(.*\)$))'
+    # potentially allow for a ))= as well as ))+ type import
+    # IMPORT = r'(?:\+|=).*'
+    # IMPORT_EXP = r'(?:\+|=).*'
+
 
     # AT = r'@(?:\[\-?\d+\])?'
     # AT_EXP = r'@(?:\[(\-?)(\d+)\])?'
@@ -65,30 +76,25 @@ class REGEXES:
     # BANG = r'(?:\!.*\))'
     # BANG_EXP =r'\!([^)]*?\)$)'
     # FRAGILE! Does not allow multiple bang expressions on one line
-    BANG = r'(?:!.*\))'
-    BANG_EXP = r'(?:!(.*\)$))'
     # BANG_EXP = r'!([^)]*?\)$)'
     # BANG_EXP = r'!([^)]*?\))$'
-
-
-
     # potentially allow for a ))= as well as ))+ type import
     # IMPORT = r'(?:\+|\=).*'
     # IMPORT_EXP = r'(?:\+|\=).*'
 
-    # potentially allow for a ))= as well as ))+ type import
-    IMPORT = r'(?:\+|=).*'
-    IMPORT_EXP = r'(?:\+|=).*'
+
+
 
 
     # -----------------------------------
 
-    IF = rf'\?{re.escape(KEYCHAIN_LEFT_BOUND)}[^}}]+{re.escape(KEYCHAIN_RIGHT_BOUND)}'
+    # IF = rf'\?{re.escape(KEYCHAIN_LEFT_BOUND)}[^}}]+{re.escape(KEYCHAIN_RIGHT_BOUND)}'
 
     OR_SEP = r'|'
     AND_SEP = r'&'
     CASE_SEP = r':'
 
+    # this is all wrapped up in logical expression parsing
     LOGICAL_KEY_EXP = \
         rf'[{OR_SEP}{AND_SEP}]?\s*!?\s*[^=!{AND_SEP}{OR_SEP}]+\s*(?:[!=]=\s*!?\s*[^=!{AND_SEP}{OR_SEP}]+)?'
 
@@ -103,8 +109,8 @@ class REGEXES:
         rf'([^{AND_SEP}{OR_SEP}{CASE_SEP}]+)\s*(?:{CASE_SEP}([^{AND_SEP}{OR_SEP}{CASE_SEP}]+))?\s*{re.escape(KEYCHAIN_RIGHT_BOUND)}'
 
 
-    FOR_KEY = rf'\${re.escape(KEYCHAIN_LEFT_BOUND)}[^}}]+{re.escape(KEYCHAIN_RIGHT_BOUND)}/?'
-    FOR_KEY_EXP = rf'\${re.escape(KEYCHAIN_LEFT_BOUND)}\s*(.*?)\s*{re.escape(KEYCHAIN_RIGHT_BOUND)}(/?)'
+    # FOR_KEY = rf'\${re.escape(KEYCHAIN_LEFT_BOUND)}[^}}]+{re.escape(KEYCHAIN_RIGHT_BOUND)}/?'
+    # FOR_KEY_EXP = rf'\${re.escape(KEYCHAIN_LEFT_BOUND)}\s*(.*?)\s*{re.escape(KEYCHAIN_RIGHT_BOUND)}(/?)'
 
 
 def bool_factory(x):
