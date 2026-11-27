@@ -15,29 +15,6 @@ class KeyChainTransformer(Transformer):
     _syntax_position = "value"  # override to "key" on KeyTransformer
     _ref_type = ValueRef
 
-    # @property
-    # def match_regex(self):
-
-    #     # Braced path/expression (allows inner content up to '}', plus optional trailing '/')
-    #     braced = rf"{LB}[^{RB}]+{RB}{SEP}?"
-
-    #     # Unbraced keychain + key + optional trailing '/'
-    #     unbraced = rf"(?:{REGEXES.KEYCHAIN})?{REGEXES.KEY}{SEP}?"
-
-    #     return rf"{OP}[#]?(?:{braced}|{unbraced})(?:\[[^]]*\])?" 
-
-    # @property
-    # def extract_regex(self):
-    #     braced_path = rf"{LB}([^{RB}]+){RB}{SEP}?"
-    #     unbraced_path = rf"((?:{REGEXES.KEYCHAIN})?{REGEXES.KEY}{SEP}?)"
-
-    #     return  (
-    #         rf"{OP}"
-    #         rf"([#]?)"
-    #         rf"(?:{braced_path}|{unbraced_path})"
-    #         rf"(?:\[({REGEXES.DATA_INDEX})\])?"
-    #     )
-         
     def __init__(self, odict_or_tree=None, context_tree=None, allow_tree_subs=True):
         super().__init__(odict_or_tree)
         self.context = context_tree
@@ -46,9 +23,9 @@ class KeyChainTransformer(Transformer):
     def _do_not_evaluate(self, value, keychain):
         # do not evaluate inside unevaluated conditionals
         if keychain and keychain[-1].startswith('_'):
-            # if DEBUG.KeyChainTransformer:
-            #     _msg = f'NOT EVALUATING {keychain}'
-            #     ic(_msg)
+            if DEBUG.KeyChainTransformer:
+                _msg = f'NOT EVALUATING {keychain}'
+                ic(_msg)
             return True
         # avoid ifs
         elif keychain and any(list(map(lambda key:key.startswith('))?'),keychain))):
@@ -89,34 +66,9 @@ class KeyChainTransformer(Transformer):
             ic(_m.groups())
         return _m
 
-    # def _match(self, line):
-    #     _m = re.match(rf"^(.*?)({self.match_regex})(.*)$", str(line))
-
-    #     if _m:
-    #         if DEBUG.KeyChainTransformer:
-    #             ic(str(line))
-    #             ic(_m.groups())
-    #     return _m
-
-    # def _extract(self, token):
-    #     _m = re.match(self.extract_regex,str(token))
-    #     if _m:
-    #         if DEBUG.KeyChainTransformer:
-    #             ic(token)
-    #             ic(_m.groups())
-
-    #     return _m
-
     def _transform(self, parameters, keychain):
         if DEBUG.KeyChainTransformer:
             ic(parameters)
-
-        # try:
-        #     _str_op, _p, _q, _data_index = parameters
-        #     _keychain_param = _p if _p else _q
-        # except ValueError:
-        #     _keychain_param, _data_index = parameters
-        #     _str_op = None
 
         _is_stringified, _is_braced, _keychain_param, _data_index, _has_trailing_slash = parameters
 
@@ -130,14 +82,6 @@ class KeyChainTransformer(Transformer):
                 _slice = _data_index.to_slice()
             elif isinstance(_data_index,int):
                 _slice = _data_index
-            # slices take precedence so try to match first!
-            # _m = re.match(REGEXES.SLICE, _data_index)
-            # if _m:
-            #     # we found a slice
-            #     _slice = _data_index
-            #     if DEBUG.KeyChainTransformer:
-                    # ic(_slice)
-
             else:
                 # we found a local context
                 _local_context_keychain = _data_index

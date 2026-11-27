@@ -10,9 +10,6 @@ class ImportTransformer(KeyTransformer):
     name = 'transform_imports'
     _ref_type = ImportKey
 
-    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT}"
-    # extract_regex = rf"({re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT_EXP})"
-
     def __init__(self, odict_or_yamlator_or_tree=None, context_tree=None, allow_tree_subs=False, root_dir=None):
         if hasattr(odict_or_yamlator_or_tree, 'root_dir') and root_dir is None:
             self.root_dir = odict_or_yamlator_or_tree.root_dir
@@ -57,8 +54,6 @@ class ImportTransformer(KeyTransformer):
         _node_key, = parameters
         # TODO: we have to put the ))+ sigil back to retrieve the node
         _node_key = '))+' + _node_key
-        # if _node_key[-1] == '/':
-        #     _node_key = _node_key[:-1]
 
         _selector_value = self.get(keychain + [_node_key,] + [''])
 
@@ -90,10 +85,6 @@ class ImportTransformer(KeyTransformer):
             _transformed_value = _transformed_value.odict
 
         return _transformed_value
-
-    # def _do_not_evaluate(self,node,keychain):
-        # if keychain and not is_variable_token(keychain[-1]):
-        #     return True
 
     def _pre_evaluate(self, node, keychain):
         # if DEBUG.ImportTransformer:

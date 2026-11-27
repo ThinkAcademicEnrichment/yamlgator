@@ -19,8 +19,6 @@ class ForTransformerException(Exception):
 # TODO: using self.context needs tests
 class ForKeyTransformer(KeyTransformer):
     name = 'transform_fors'
-    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.FOR_KEY}"
-    # extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.FOR_KEY_EXP}'
     _syntax_position = "key"
     _ref_type = ForKey 
 

@@ -20,9 +20,6 @@ class ValueTransformer(KeyChainTransformer):
 
     def _value_evaluate(self, value, keychain):
         '''generically transform in-place a multiline value using self._transform()'''
-        # if DEBUG.ValueTransformer:
-        #     ic()
-            # ic(keychain)
 
         if self._do_not_evaluate(value, keychain):
             return

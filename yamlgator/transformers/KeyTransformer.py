@@ -86,7 +86,6 @@ class KeyTransformer(KeyChainTransformer):
                     _transformed_token = _token
                 elif isinstance(_transformed_token, list):
                     raise KeyTransformerException(f'Are you really trying to turn a list into a key?')
-                    # _transformed_token = self._yaml_list_transformer(_transformed_token)
                 if DEBUG.KeyTransformer:
                     ic(_transformed_token)
 

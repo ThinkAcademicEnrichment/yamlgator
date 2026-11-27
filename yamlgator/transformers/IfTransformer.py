@@ -14,8 +14,6 @@ class _DEBUG:
 # TODO: using self.context needs tests
 class IfTransformer(ValueTransformer):
     name = 'transform_ifs'
-    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF}"
-    # extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF_EXP}'
     _syntax_parser = SyntaxParser()
     _syntax_position = "value"
 

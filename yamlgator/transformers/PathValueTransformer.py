@@ -16,7 +16,6 @@ class PathValueTransformer(ValueTransformer):
     def __init__(self, odict_or_tree):
         super(PathValueTransformer,self).__init__(odict_or_tree)
 
-
     def select(self, stream, selector):
         raise NotImplemented
 
