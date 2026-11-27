@@ -42,7 +42,7 @@ class ObjectValueEvaluator(AbstractEvaluator):
                             print(f"permission denied to create {_value}. This could be fatal.")
             elif '-url' in key:
                 # TODO test url
-                _value = urlpath.URL(_value)
+                _value = yarl.URL(_value)
             # elif 'use-' in key or 'is-' in key or 'has-' in key:
             elif key.startswith('use-') or key.startswith('is-') or key.startswith('has-'):
                 if isinstance(_value,str):

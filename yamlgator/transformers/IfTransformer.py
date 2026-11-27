@@ -1,24 +1,52 @@
 from ..constants import *
 from ..tree import *
 from .ValueTransformer import *
+from ..lang.syntax import IfExpr, ParsedMatch, SyntaxParser
 
 from . import DEBUG
 
 class IfTransformerException(Exception):
     pass
 
+class _DEBUG:
+    extract=False
 
 # TODO: using self.context needs tests
 class IfTransformer(ValueTransformer):
     name = 'transform_ifs'
-    match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF}"
-    extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF_EXP}'
+    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF}"
+    # extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF_EXP}'
+    _syntax_parser = SyntaxParser()
+    _syntax_position = "value"
 
     def __init__(self, odict_or_tree=None, context_tree=None, **kwargs):
         odict_or_tree = OrderedDict() if odict_or_tree is None else odict_or_tree
-        # super(IfTransformer, self).__init__(odict_or_tree)
         super().__init__(odict_or_tree)
         self.context = context_tree
+
+    def _match(self, line):
+        _m = self._syntax_parser.find_first(str(line), self._syntax_position, IfExpr)
+        if _m and DEBUG.IfTransformer:
+            ic(str(line))
+            ic(_m.groups())
+        return _m
+
+    def _extract(self, token):
+        expr = self._syntax_parser.parse_token(str(token), self._syntax_position, IfExpr)
+
+        if expr is None:
+            return None
+
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.condition, expr.true_branch, expr.false_branch),
+        )
+
+        if _DEBUG.extract:
+            ic(token)
+            ic(expr)
+            ic(_m.groups())
+        return _m
 
     def reduce_logical_exp(self, logical_sub_exps):
         _reduced_logical_exps = []
@@ -233,14 +261,29 @@ class IfTransformerUtility(IfTransformer):
 
 class IfKeyTransformer(IfTransformer):
     name = 'transform_if_keys'
-    extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF_KEY_EXP}'
+    _syntax_position = "key"
+    # extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IF_KEY_EXP}'
 
     def __init__(self, odict_or_tree=None, context_tree=None, **kwargs):
-        # super(IfKeyTransformer,self).__init__(odict_or_tree)
         super().__init__(odict_or_tree)
         self.context = context_tree
-        # if DEBUG.IfKeyTransformer:
-        #     ic()
+
+    def _extract(self, token):
+        expr = self._syntax_parser.parse_token(str(token), "key", IfExpr)
+        if expr is None:
+            return None
+
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.condition, "/" if expr.strip_wrapper else ""),
+        )
+
+        if DEBUG.IfKeyTransformer:
+            ic(token)
+            ic(expr)
+            ic(_m.groups())
+
+        return _m
 
     def _replace_node_key(self, node, node_key, new_node_key, new_key_value):
 

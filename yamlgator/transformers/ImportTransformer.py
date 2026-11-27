@@ -3,13 +3,15 @@ from ..tree import *
 from .KeyTransformer import *
 from .YAMLTransformer import *
 from .ValueTransformer import *
-
+from ..lang.syntax import ImportKey
 from . import DEBUG
 
 class ImportTransformer(KeyTransformer):
     name = 'transform_imports'
-    match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT}"
-    extract_regex = rf"({re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT_EXP})"
+    _ref_type = ImportKey
+
+    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT}"
+    # extract_regex = rf"({re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.IMPORT_EXP})"
 
     def __init__(self, odict_or_yamlator_or_tree=None, context_tree=None, allow_tree_subs=False, root_dir=None):
         if hasattr(odict_or_yamlator_or_tree, 'root_dir') and root_dir is None:
@@ -19,6 +21,23 @@ class ImportTransformer(KeyTransformer):
             self.root_dir = pathlib.Path(root_dir).absolute()
 
         super(ImportTransformer,self).__init__(odict_or_yamlator_or_tree, context_tree)
+
+    def _extract(self, token):
+        expr = self._syntax_parser.parse_token(str(token), "key", ImportKey)
+
+        if expr is None:
+            return None
+
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.key_name,),
+        )
+
+        if DEBUG.ImportTransformer:
+            ic(token)
+            ic(expr)
+            ic(_m.groups())
+        return _m
 
     def _replace_node_key(self, node, node_key, _transformed_key):
 
@@ -36,10 +55,13 @@ class ImportTransformer(KeyTransformer):
  
     def _transform(self, parameters, keychain):
         _node_key, = parameters
-        if _node_key[-1] == '/':
-            _node_key = _node_key[:-1]
+        # TODO: we have to put the ))+ sigil back to retrieve the node
+        _node_key = '))+' + _node_key
+        # if _node_key[-1] == '/':
+        #     _node_key = _node_key[:-1]
 
-        _selector_value = self.get(keychain + list(parameters) + [''])
+        _selector_value = self.get(keychain + [_node_key,] + [''])
+
         if DEBUG.ImportTransformer:
             ic(keychain)
             ic(parameters)

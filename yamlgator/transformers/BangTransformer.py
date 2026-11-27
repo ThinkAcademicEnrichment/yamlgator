@@ -1,7 +1,7 @@
 from ..tree import *
 from ..constants import *
 from .ValueTransformer import ValueTransformer
-
+from ..lang.syntax import SyntaxParser, ParsedMatch, BangCall
 from . import DEBUG
 
 class BangTransformerException(Exception):
@@ -9,8 +9,9 @@ class BangTransformerException(Exception):
 
 
 class BangTransformer(ValueTransformer):
-    match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.BANG}"
-    extract_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.BANG_EXP}"
+    # match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.BANG}"
+    # extract_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.BANG_EXP}"
+    _syntax_parser = SyntaxParser()
 
     name = 'transform_bangs'
     def __init__(self, odict_or_tree=None, **kwargs):
@@ -23,6 +24,23 @@ class BangTransformer(ValueTransformer):
             self.driver_source = odict_or_tree
         else:
             self.driver_source = None
+
+
+    def _match(self, line):
+        _m = self._syntax_parser.find_first(str(line), "value", BangCall)
+        if _m and DEBUG.KeyChainTransformer:
+            ic(str(line))
+            ic(_m.groups())
+        return _m
+
+    def _extract(self, token):
+        call = self._syntax_parser.parse_token(str(token), "value", BangCall)
+        if call is None:
+            return None
+        return ParsedMatch(
+            raw=str(token),
+            _groups=(f"{call.func_name}({call.raw_args})",),
+        )
 
     def _transform(self, parameters, keychain):
         _method_call, = parameters

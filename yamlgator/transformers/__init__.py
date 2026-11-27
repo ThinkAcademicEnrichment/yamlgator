@@ -1,25 +1,25 @@
 class DEBUG:
-    Transformer = False
-    KeyChainTransformer = False
-
-    ValueTransformer = False
+    Transformer = False 
+    KeyChainTransformer = False 
+ 
+    ValueTransformer = False 
     KeyTransformer = False 
 
     PathValueTransformer = False
-    YAMLTransformer = False
+    YAMLTransformer = False 
     PythonTransformer = False
-    PlainTextTransformer = False
+    PlainTextTransformer = False 
 
-    AtTransformer = False
+    AtTransformer = False 
 
-    IfTransformer = False
-    IfKeyTransformer = False
+    IfTransformer = False 
+    IfKeyTransformer = False 
 
-    BangTransformer = False
-    ImportTransformer = False
+    BangTransformer = False 
+    ImportTransformer = False 
 
-    ForTransformer = False 
-
+    ForTransformer = False
+ 
 from .Transformer import Transformer,TransformerException
 from .KeyTransformer import KeyTransformer,KeyTransformerUtility
 from .YAMLTransformer import YAMLTransformer,YAMLTransformerUtility

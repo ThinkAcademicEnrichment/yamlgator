@@ -1,7 +1,6 @@
 from ..constants import *
 from .PathValueTransformer import *
 from ..tree import *
-
 from . import DEBUG
 
 class YAMLTransformerException(Exception):
@@ -22,13 +21,11 @@ class YAMLTransformer(PathValueTransformer):
 
         super(YAMLTransformer, self).__init__(odict_or_yamlator_or_tree)
 
+
+
     def select(self, stream, keychain):
 
         if any(map(is_variable_token,keychain.split('/'))):
-            if DEBUG.YAMLTransformer:
-                _msg = f'found unsubbed vars'
-                ic(_msg)
-                ic(keychain)
             return None
 
         _stream_path = pathlib.Path(stream.name)
@@ -53,9 +50,6 @@ class YAMLTransformer(PathValueTransformer):
         _yt.evaluate()
 
         try:
-            # if DEBUG.YAMLTransformer:
-            #     _value = _yt.get(keychain)
-                # ic(_value.print()) if isinstance(_value,Tree) else ic(_value)
             return _yt.get(keychain)
         except KeyError:
             # keychain may contain un-subbed variables
