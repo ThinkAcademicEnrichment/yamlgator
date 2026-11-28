@@ -78,6 +78,17 @@ at_ref          ::= "))" ( "@" bracket_suffix? | "{" "@" bracket_suffix? "}" ) ;
 
 (* Conditionals — IfTransformer & IfKeyTransformer *)
 if_expr         ::= "))?{" if_cond ( ":" if_branch )? ( ":" if_branch )? "}" "/"? ;
+if_cond         ::= or_expr ;
+or_expr         ::= and_expr ( "|" and_expr )* ;
+and_expr        ::= cmp_expr ( "&" cmp_expr )* ;
+cmp_expr        ::= unary_expr ( ( "==" | "!=" ) unary_expr )? ;
+unary_expr      ::= "!" unary_expr | primary_expr ;
+primary_expr    ::= "(" or_expr ")"
+                  | quoted_str
+                  | cond_ref ;
+
+cond_ref        ::= keychain ( "[" index_arg "]" )?
+                  | staged_ref ;   (* contains unevaluated '))', e.g. ))@[-1]/debug_mode *)
 
 (* File Merging & Embedding *)
 import_key      ::= "))+" key ;                  (* mapping key position only *)

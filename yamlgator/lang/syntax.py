@@ -57,8 +57,43 @@ class AtRef:
 
 
 @dataclass(frozen=True)
+class CondLiteral:
+    value: str                       # unquoted string literal
+
+
+@dataclass(frozen=True)
+class CondRef:
+    target: str                      # keychain or staged expression
+    index: SliceSpec | int | str | None = None
+    staged: bool = False             # True when target contains '))'
+
+
+@dataclass(frozen=True)
+class CondNot:
+    operand: CondNode
+
+
+@dataclass(frozen=True)
+class CondCompare:
+    op: Literal["==", "!="]
+    left: CondNode
+    right: CondNode
+
+
+@dataclass(frozen=True)
+class CondBoolOp:
+    op: Literal["&", "|"]
+    left: CondNode
+    right: CondNode
+
+
+CondNode = CondLiteral | CondRef | CondNot | CondCompare | CondBoolOp
+
+
+@dataclass(frozen=True)
 class IfExpr:
-    condition: str
+    condition: str                   # raw condition text (back-compat for _extract)
+    cond_ast: CondNode | None = None # parsed & validated condition AST
     true_branch: str | None = None   # None for key-position ))?{cond}/?
     false_branch: str | None = None
     strip_wrapper: bool = False      # trailing '/' in key position
@@ -205,6 +240,194 @@ def parse_index_arg(raw: str) -> SliceSpec | int | str | None:
         return raw
     return None
 
+def _tokenize_cond(src: str) -> tuple[list[tuple[str, str]] | None, str | None]:
+    """Lex a condition string into (kind, text) pairs."""
+    tokens: list[tuple[str, str]] = []
+    i = 0
+    n = len(src)
+
+    while i < n:
+        ch = src[i]
+        if ch.isspace():
+            i += 1
+            continue
+
+        # Quoted string literal
+        if ch in ("'", '"'):
+            quote = ch
+            j = i + 1
+            chars: list[str] = []
+            while j < n:
+                c = src[j]
+                if c == "\\" and j + 1 < n:
+                    chars.append(src[j + 1])
+                    j += 2
+                    continue
+                if c == quote:
+                    break
+                chars.append(c)
+                j += 1
+            else:
+                return None, "Unclosed string literal in condition."
+            tokens.append(("STR", "".join(chars)))
+            i = j + 1
+            continue
+
+        # Two-char comparison operators
+        if src.startswith("==", i) or src.startswith("!=", i):
+            tokens.append(("OP", src[i:i + 2]))
+            i += 2
+            continue
+
+        if ch == "=":
+            return None, "Unexpected '=' in condition (did you mean '=='?)."
+
+        # Single-char operators & grouping
+        if ch in ("|", "&", "!", "(", ")"):
+            tokens.append(("OP", ch))
+            i += 1
+            continue
+
+        # Keychain ref, indexed ref, or staged directive (e.g. ))@[-1]/debug_mode)
+        j = i
+        while j < n:
+            c = src[j]
+            if c.isspace() or c in ("|", "&", "=", "(", ")", "'", '"'):
+                break
+            if c == "!":
+                # Allow '))!' inside a staged directive, otherwise stop
+                if j >= 2 and src[j - 2:j] == "))":
+                    j += 1
+                    continue
+                break
+            if c in ("[", "{"):
+                close_ch = "]" if c == "[" else "}"
+                end = scan_balanced(src, j, c, close_ch)
+                if end is None:
+                    return None, f"Unclosed '{c}' in condition."
+                j = end + 1
+                continue
+            j += 1
+
+        tokens.append(("REF", src[i:j]))
+        i = j
+
+    return tokens, None
+
+
+def _parse_cond_ref(raw: str) -> tuple[CondRef | None, str | None]:
+    """Validate and construct a CondRef from a lexed REF token."""
+    if "))" in raw:
+        return CondRef(target=raw, staged=True), None
+
+    if "[" in raw:
+        b_start = raw.index("[")
+        if not raw.endswith("]"):
+            return None, f"Malformed indexed reference '{raw}' in condition."
+        base = raw[:b_start]
+        if not KEYCHAIN_RE.match(base):
+            return None, f"Invalid keychain '{base}' in condition."
+        idx = parse_index_arg(raw[b_start + 1:-1])
+        if idx is None:
+            return None, f"Invalid slice or context keychain '{raw[b_start:]}' in condition."
+        return CondRef(target=base, index=idx), None
+
+    if not KEYCHAIN_RE.match(raw):
+        return None, f"Invalid keychain '{raw}' in condition."
+    return CondRef(target=raw), None
+
+
+def parse_condition(src: str) -> tuple[CondNode | None, str | None]:
+    """Parse an if_cond string into a CondNode AST, or return (None, error_msg)."""
+    tokens, err = _tokenize_cond(src)
+    if err or not tokens:
+        return None, err or "Empty condition."
+
+    pos = 0
+
+    def peek() -> tuple[str, str] | None:
+        return tokens[pos] if pos < len(tokens) else None
+
+    def consume() -> tuple[str, str]:
+        nonlocal pos
+        tok = tokens[pos]
+        pos += 1
+        return tok
+
+    def parse_or() -> tuple[CondNode | None, str | None]:
+        node, e = parse_and()
+        if e:
+            return None, e
+        while peek() == ("OP", "|"):
+            consume()
+            rhs, e = parse_and()
+            if e:
+                return None, e
+            node = CondBoolOp("|", node, rhs)  # type: ignore[arg-type]
+        return node, None
+
+    def parse_and() -> tuple[CondNode | None, str | None]:
+        node, e = parse_cmp()
+        if e:
+            return None, e
+        while peek() == ("OP", "&"):
+            consume()
+            rhs, e = parse_cmp()
+            if e:
+                return None, e
+            node = CondBoolOp("&", node, rhs)  # type: ignore[arg-type]
+        return node, None
+
+    def parse_cmp() -> tuple[CondNode | None, str | None]:
+        node, e = parse_unary()
+        if e:
+            return None, e
+        nxt = peek()
+        if nxt in (("OP", "=="), ("OP", "!=")):
+            _, op = consume()
+            rhs, e = parse_unary()
+            if e:
+                return None, e
+            node = CondCompare(op, node, rhs)  # type: ignore[arg-type,assignment]
+        return node, None
+
+    def parse_unary() -> tuple[CondNode | None, str | None]:
+        if peek() == ("OP", "!"):
+            consume()
+            operand, e = parse_unary()
+            if e:
+                return None, e
+            return CondNot(operand), None  # type: ignore[arg-type]
+        return parse_primary()
+
+    def parse_primary() -> tuple[CondNode | None, str | None]:
+        tok = peek()
+        if tok is None:
+            return None, "Unexpected end of condition."
+        kind, text = tok
+        if kind == "OP" and text == "(":
+            consume()
+            node, e = parse_or()
+            if e:
+                return None, e
+            if peek() != ("OP", ")"):
+                return None, "Unclosed '(' in condition."
+            consume()
+            return node, None
+        if kind == "STR":
+            consume()
+            return CondLiteral(text), None
+        if kind == "REF":
+            consume()
+            return _parse_cond_ref(text)
+        return None, f"Unexpected token '{text}' in condition."
+
+    ast, err = parse_or()
+    if err:
+        return None, err
+    if pos != len(tokens):
+        return None, f"Unexpected trailing token '{tokens[pos][1]}' in condition."
+    return ast, None
 
 # --- Modular Extension Registry ---
 
@@ -388,9 +611,10 @@ class SyntaxParser:
                 strip = next_i < len(line) and line[next_i] == "/"
                 if strip:
                     next_i += 1
-                if not body:
-                    return None, next_i, "Empty condition in '))?{}'."
-                return IfExpr(condition=body, strip_wrapper=strip), next_i, None
+                cond_ast, err = parse_condition(body)
+                if err:
+                    return None, next_i, err
+                return IfExpr(condition=body, cond_ast=cond_ast, strip_wrapper=strip), next_i, None
             else:
                 parts = split_top_level(body, ":")
                 if len(parts) < 2 or len(parts) > 3:
@@ -398,9 +622,10 @@ class SyntaxParser:
                 cond = parts[0].strip()
                 t_val = parts[1].strip()
                 f_val = parts[2].strip() if len(parts) == 3 else None
-                if not cond:
-                    return None, next_i, "Empty condition in value conditional."
-                return IfExpr(cond, t_val, f_val), next_i, None
+                cond_ast, err = parse_condition(cond)
+                if err:
+                    return None, next_i, err
+                return IfExpr(cond, cond_ast, t_val, f_val), next_i, None
 
         # 4. Bang call: ))!func(args)
         if ch == "!":
