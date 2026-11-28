@@ -57,7 +57,7 @@ test-3:
     d:
       b: B
       c: C
-    n: They are not Equal!
+    y: They are Equal!
 test-4:
   skip: n
   input:
