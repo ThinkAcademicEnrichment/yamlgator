@@ -9,13 +9,8 @@ class AtTransformerException(Exception):
 
 class AtTransformer(ValueTransformer):
     name = 'transform_ats'
-
-    def _match(self, line):
-        _m = self._syntax_parser.find_first(str(line), self._syntax_position, AtRef)
-        if _m and DEBUG.KeyChainTransformer:
-            ic(str(line))
-            ic(_m.groups())
-        return _m
+    _syntax_position = "value"
+    _ref_type = AtRef 
 
     def _extract(self, token):
         expr = self._syntax_parser.parse_token(str(token), "value", AtRef)

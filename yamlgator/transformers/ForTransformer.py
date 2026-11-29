@@ -31,6 +31,7 @@ class ForKeyTransformer(KeyTransformer):
             ic()
             ic(odict_or_tree)
             ic(context_tree)
+
     def _extract(self, token):
         expr = self._syntax_parser.parse_token(str(token), "key", ForKey)
 

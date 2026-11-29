@@ -17,6 +17,7 @@ class _DEBUG:
 class IfTransformer(ValueTransformer):
     name = 'transform_ifs'
     _syntax_parser = SyntaxParser()
+    _ref_type = IfExpr
     _syntax_position = "value"
 
     def __init__(self, odict_or_tree=None, context_tree=None, **kwargs):
@@ -25,14 +26,6 @@ class IfTransformer(ValueTransformer):
         self.context = context_tree
         if DEBUG.IfTransformer:
             ic()
-
-    def _match(self, line):
-        _m = self._syntax_parser.find_first(str(line), self._syntax_position, IfExpr)
-        if _m and DEBUG.IfTransformer:
-            ic()
-            ic(str(line))
-            ic(_m.groups())
-        return _m
 
     def _extract(self, token):
         expr = self._syntax_parser.parse_token(str(token), "value", IfExpr)
@@ -90,6 +83,7 @@ class IfTransformerUtility(IfTransformer):
 class IfKeyTransformer(IfTransformer):
     name = 'transform_if_keys'
     _syntax_position = "key"
+    _ref_type = IfExpr
 
     def __init__(self, odict_or_tree=None, context_tree=None, **kwargs):
         super().__init__(odict_or_tree)

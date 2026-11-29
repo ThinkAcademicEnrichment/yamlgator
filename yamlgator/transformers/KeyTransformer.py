@@ -17,14 +17,6 @@ class KeyTransformer(KeyChainTransformer):
     def __init__(self, odict_or_tree=None, context_tree=None, allow_tree_subs=False):
         super(KeyTransformer,self).__init__(odict_or_tree, context_tree, False)
 
-
-    def _match(self, line):
-        _m = self._syntax_parser.find_first(str(line), self._syntax_position, self._ref_type)
-        if _m and DEBUG.KeyChainTransformer:
-            ic(str(line))
-            ic(_m.groups())
-        return _m
-
     def _replace_node_key(self, node, node_key, _transformed_key):
 
         if DEBUG.KeyTransformer:

@@ -10,6 +10,8 @@ class BangTransformerException(Exception):
 
 class BangTransformer(ValueTransformer):
     _syntax_parser = SyntaxParser()
+    _syntax_position = "value"
+    _ref_type = BangCall
 
     name = 'transform_bangs'
     def __init__(self, odict_or_tree=None, **kwargs):
@@ -21,13 +23,6 @@ class BangTransformer(ValueTransformer):
         else:
             self.driver_source = None
 
-
-    def _match(self, line):
-        _m = self._syntax_parser.find_first(str(line), "value", BangCall)
-        if _m and DEBUG.KeyChainTransformer:
-            ic(str(line))
-            ic(_m.groups())
-        return _m
 
     def _extract(self, token):
         call = self._syntax_parser.parse_token(str(token), "value", BangCall)

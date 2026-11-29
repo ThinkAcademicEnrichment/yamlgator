@@ -8,6 +8,7 @@ from . import DEBUG
 
 class ImportTransformer(KeyTransformer):
     name = 'transform_imports'
+    _syntax_position = "key"
     _ref_type = ImportKey
 
     def __init__(self, odict_or_yamlator_or_tree=None, context_tree=None, allow_tree_subs=False, root_dir=None):
