@@ -8,6 +8,16 @@ from ..constants import *
 
 class ValidationIssue(Enum):
     """Enumeration for all possible validation issues."""
+    MISSING_SPEC_VERSION = (
+        "Missing required root header '_yamlgator' specifying the yamlgator spec version "
+        "(expected e.g. _yamlgator: \"{expected}\")."
+    )
+    INVALID_SPEC_VERSION = (
+        "Invalid '_yamlgator' header: {detail} (expected quoted 'MAJOR.MINOR', e.g. \"{expected}\")."
+    )
+    UNSUPPORTED_SPEC_VERSION = (
+        "Document requires yamlgator spec '{found}', which is incompatible with parser version '{expected}'."
+    )
     SYNTAX_ERROR = "Syntax error at {location}: {detail}"
     CIRCULAR_DEPENDENCY = "Circular dependency found: {path}"
     UNDEFINED_VARIABLE = "Warning: Undefined variable '{variable}' is found."
