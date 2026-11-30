@@ -26,9 +26,11 @@ class ImportTransformer(KeyTransformer):
         if expr is None:
             return None
 
+        # Note: we return the original token value including the import sigil
+        # not just the key name
         _m = ParsedMatch(
             raw=str(token),
-            _groups=(expr.key_name,),
+            _groups=(str(token),),
         )
 
         if DEBUG.ImportTransformer:
@@ -53,8 +55,6 @@ class ImportTransformer(KeyTransformer):
  
     def _transform(self, parameters, keychain):
         _node_key, = parameters
-        # TODO: we have to put the ))+ sigil back to retrieve the node
-        _node_key = '))+' + _node_key
 
         _selector_value = self.get(keychain + [_node_key,] + [''])
 
@@ -65,19 +65,20 @@ class ImportTransformer(KeyTransformer):
 
         if not isinstance(_selector_value,Tree):
             _input_tree = Tree(OrderedDict({_node_key:_selector_value}))
-            ValueTransformer(_input_tree,context_tree=self,allow_tree_subs=False).evaluate()
 
+            # for the evaluation of selectors and variables 
+            ValueTransformer(_input_tree,context_tree=self).evaluate()
             YAMLTransformer(_input_tree,root_dir=self.root_dir).evaluate()
 
-            _transformed_value = _input_tree.get(_node_key + '/')
-            # TODO: this is broken; why cannot we pass a keychain string??
-            # _transformed_value = _input_tree.get([_node_key,''])
+            _transformed_value = _input_tree.get([_node_key,''])
             _path,_selector = _selector_value.split('#')
             _new_root_dir = self.root_dir.joinpath(pathlib.Path(_path).parent)
-            ImportTransformer(_transformed_value,root_dir=_new_root_dir).evaluate()
+
         else:
             _transformed_value = _selector_value
-            ImportTransformer(_transformed_value,root_dir=self.root_dir).evaluate()
+
+        #recursively find more import directives
+        ImportTransformer(_transformed_value,root_dir=self.root_dir).evaluate()
 
         if isinstance(_transformed_value,Tree):
             if DEBUG.ImportTransformer:
@@ -88,10 +89,10 @@ class ImportTransformer(KeyTransformer):
         return _transformed_value
 
     def _pre_evaluate(self, node, keychain):
-        # if DEBUG.ImportTransformer:
-        #     ic()
-        #     ic(keychain)
-        #     ic(node.keys())
+        if DEBUG.ImportTransformer:
+            ic()
+            ic(keychain)
+            ic(node.keys())
 
         if self._do_not_evaluate(node,keychain):
             return
@@ -100,8 +101,6 @@ class ImportTransformer(KeyTransformer):
             _tmp_key = _node_key
 
             _tokenized_key = self._tokenize(_tmp_key)
-            # if DEBUG.ImportTransformer:
-            #     ic(_tokenized_key)
 
             _transformed_token = None
             for _token in _tokenized_key:
@@ -109,14 +108,6 @@ class ImportTransformer(KeyTransformer):
                 _match = self._extract(_token)
                 if _match is not None:
                     _transformed_token = self._transform(_match.groups(), keychain)
-
-                if _transformed_token is None:
-                    _transformed_token = _token
-                elif isinstance(_transformed_token, list):
-                    raise Exception(f'Are you really trying to turn a list into a key?')
-                # if DEBUG.ImportTransformer:
-                #     ic(_transformed_token)
-
 
             if isinstance(_transformed_token,OrderedDict):
                 self._replace_node_key(node,_node_key,_transformed_token)

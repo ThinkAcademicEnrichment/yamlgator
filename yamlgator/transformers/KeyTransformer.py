@@ -12,6 +12,7 @@ class KeyTransformer(KeyChainTransformer):
     name = 'transform_keys'
     _syntax_parser = SyntaxParser()
     _syntax_position = "key"
+    # keys and values look the same for this simple transformer
     _ref_type = ValueRef
 
     def __init__(self, odict_or_tree=None, context_tree=None, allow_tree_subs=False):

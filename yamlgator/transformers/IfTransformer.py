@@ -1,3 +1,4 @@
+from yamlgator.transformers import KeyTransformer
 from ..constants import *
 from ..tree import *
 from .ValueTransformer import *
@@ -13,8 +14,31 @@ class IfTransformerException(Exception):
 class _DEBUG:
     extract=False
 
+class IfBase:
+    def _resolve_cond_ref(self, target: str, context: str | None) -> Any:
+        path = target.strip("/")
+        keychain = f"{context.strip('/')}/{path}/" if context else f"{path}/"
+        try:
+            return self.get(keychain)
+        except KeyError:
+            return False  # or raise, depending on your desired missing-key semantics
+
+    def _resolve_branch(self, branch: str | None) -> Any:
+        if not branch:
+            return ""
+        # Quoted string literal -> strip quotes and return as-is
+        if len(branch) >= 2 and branch[0] == branch[-1] and branch[0] in ("'", '"'):
+            return branch[1:-1]
+        # Unquoted -> try keychain lookup, fall back to literal (e.g. :DEBUG :INFO)
+        try:
+            return self.get(f"{branch.strip('/')}/")
+        except KeyError:
+            return branch
+
+
+
 # TODO: using self.context needs tests
-class IfTransformer(ValueTransformer):
+class IfTransformer(ValueTransformer,IfBase):
     name = 'transform_ifs'
     _syntax_parser = SyntaxParser()
     _ref_type = IfExpr
@@ -45,13 +69,6 @@ class IfTransformer(ValueTransformer):
             ic(_m.groups())
         return _m
 
-    def _resolve_cond_ref(self, target: str, context: str | None) -> Any:
-        path = target.strip("/")
-        keychain = f"{context.strip('/')}/{path}/" if context else f"{path}/"
-        try:
-            return self.get(keychain)
-        except KeyError:
-            return False  # or raise, depending on your desired missing-key semantics
 
     def _transform(self, parameters, keychain):
         cond_ast, true_branch, false_branch = parameters
@@ -62,25 +79,12 @@ class IfTransformer(ValueTransformer):
             ic(_branch)
         return _branch
 
-    def _resolve_branch(self, branch: str | None) -> Any:
-        if not branch:
-            return ""
-        # Quoted string literal -> strip quotes and return as-is
-        if len(branch) >= 2 and branch[0] == branch[-1] and branch[0] in ("'", '"'):
-            return branch[1:-1]
-        # Unquoted -> try keychain lookup, fall back to literal (e.g. :DEBUG :INFO)
-        try:
-            return self.get(f"{branch.strip('/')}/")
-        except KeyError:
-            return branch
-
-
 class IfTransformerUtility(IfTransformer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.evaluate()
 
-class IfKeyTransformer(IfTransformer):
+class IfKeyTransformer(KeyTransformer,IfBase):
     name = 'transform_if_keys'
     _syntax_position = "key"
     _ref_type = IfExpr
@@ -135,37 +139,28 @@ class IfKeyTransformer(IfTransformer):
             _value = node.pop(_key)
             node[_key] = _value
 
-    def _value_evaluate(self, value, keychain):
-        pass
 
     def _pre_evaluate(self,node,keychain):
-
-        if any(map(lambda x: x.startswith('))?'), node.keys())):
-            if DEBUG.IfKeyTransformer:
-                ic()
-                ic(self.__class__)
-                ic(keychain)
-                ic(node.keys())
-        else:
-            return None
-
         for _node_key in copy(list(node.keys())):
-            if not _node_key.startswith('))?'):
+            # Note: we do not tokenize the key here
+            # an if key should just be a single token
+
+            _token = _node_key
+            _transformed_token = _token
+
+            _m = self._extract(_token)
+            if _m is None:
                 continue
+
             if DEBUG.IfKeyTransformer:
                 ic(_node_key)
 
-            _transformed_lines = []
-            _transformed_key = []
-            _if = True
-
-            _token = _node_key
-
-            _transformed_token = _token
-            _m = self._extract(_token)
             _parameters = _m.groups()
             _cond_ast, _forward_slash = _parameters
 
+            _transformed_lines = []
+            _transformed_key = []
+            
             if DEBUG.IfKeyTransformer:
                 ic(_cond_ast)
                 ic(_forward_slash)
@@ -214,7 +209,6 @@ class IfKeyTransformer(IfTransformer):
                 return None
 
             if _test_result:
-
                 if DEBUG.IfKeyTransformer:
                     _msg = f'{_m.raw} is TRUE'
                     ic(_msg)
@@ -224,42 +218,22 @@ class IfKeyTransformer(IfTransformer):
                     ic(_msg)
                     raise IfTransformerException(_msg)
 
-                # are we key order preserving here? NO! fix it...
-                if _if:
-                    if not _forward_slash:
-                        self._replace_node_key(node,_node_key,list(_branches.keys())[0],_true_branch)
-                    else:
-                        self._replace_node_key(node, _node_key, None, _true_branch)
-
-                elif not _if:
-                    if _false_branch:
-                        if not _forward_slash:
-                            self._replace_node_key(node, _node_key,list(_branches.keys())[1], _false_branch)
-                        else:
-                            self._replace_node_key(node, _node_key, None, _false_branch)
-
-                    else:
-                        _ = node.pop(_node_key)
+                if not _forward_slash:
+                    self._replace_node_key(node,_node_key,list(_branches.keys())[0],_true_branch)
+                else:
+                    self._replace_node_key(node, _node_key, None, _true_branch)
 
             else:
-
                 if DEBUG.IfKeyTransformer:
                     _msg = f'{_m.raw} is FALSE'
                     ic(_msg)
-
-                if not _if:
+                if _false_branch:
                     if not _forward_slash:
-                        self._replace_node_key(node, _node_key,list(_branches.keys())[0], _true_branch)
+                        self._replace_node_key(node, _node_key,list(_branches.keys())[1], _false_branch)
                     else:
-                        self._replace_node_key(node, _node_key, None, _true_branch)
-                elif _if:
-                    if _false_branch:
-                        if not _forward_slash:
-                            self._replace_node_key(node, _node_key,list(_branches.keys())[1], _false_branch)
-                        else:
-                            self._replace_node_key(node, _node_key, None, _false_branch)
-                    else:
-                        _ = node.pop(_node_key)
+                        self._replace_node_key(node, _node_key, None, _false_branch)
+                else:
+                    _ = node.pop(_node_key)
 
 
 class IfKeyTransformerUtility(IfKeyTransformer):

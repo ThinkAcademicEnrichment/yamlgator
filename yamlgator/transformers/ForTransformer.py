@@ -62,33 +62,26 @@ class ForKeyTransformer(KeyTransformer):
     def _pre_evaluate(self, node, keychain):
         if DEBUG.ForTransformer:
             ic()
-            # ic(node)
             ic(keychain)
 
         if self._do_not_evaluate(node, keychain):
             return
 
         for _node_key in copy(list(node.keys())):
-            _tmp_key = _node_key
-
-            _tokenized_key = self._tokenize(_tmp_key)
+            # we do not tokenize the key
+            # it should just be a single token by definition: a for key
+            _token = _node_key
+            _m = self._extract(_token)
+            if _m is None:
+                continue
             if DEBUG.ForTransformer:
-                ic(_tokenized_key)
+                ic(_m)
 
-            _transformed_lines = []
-            _transformed_key = []
-
-            for _token in _tokenized_key:
-                _transformed_token = _token
-                _match = self._extract(_token)
-                if DEBUG.ForTransformer:
-                    ic(_match)
-                if _match is not None:
-                    _loop_var, _loop_values,_has_trailing_slash = self._transform(_match.groups(), keychain)
-                else:
-                    continue
-                if _loop_values:
-                    self._unroll_node_key(node,_node_key,_loop_var,_loop_values,_has_trailing_slash)
+            _loop_var, _loop_values,_has_trailing_slash = \
+                self._transform(_m.groups(), keychain)
+            if _loop_values:
+                self._unroll_node_key(
+                    node,_node_key,_loop_var,_loop_values,_has_trailing_slash)
 
     def _unroll_node_key(self, node, node_key, loop_var, loop_vals,has_trailing_slash):
 
