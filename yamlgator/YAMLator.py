@@ -9,15 +9,15 @@ from .validators.AbstractValidator import AbstractValidator,scan_tree, syntax_re
 import inspect
 
 DEFAULT_UTILITIES= {
-    ValueTransformerUtility.name:ValueTransformerUtility,
-    AtTransformerUtility.name:AtTransformerUtility,
     ImportTransformerUtility.name:ImportTransformerUtility,
-    YAMLTransformerUtility.name:YAMLTransformerUtility,
-    BangTransformerUtility.name:BangTransformerUtility,
-    KeyTransformerUtility.name:KeyTransformerUtility,
     ForKeyTransformerUtility.name:ForKeyTransformerUtility, 
     IfKeyTransformerUtility.name:IfKeyTransformerUtility,
     IfTransformerUtility.name:IfTransformerUtility,
+    ValueTransformerUtility.name:ValueTransformerUtility,
+    AtTransformerUtility.name:AtTransformerUtility,
+    YAMLTransformerUtility.name:YAMLTransformerUtility,
+    BangTransformerUtility.name:BangTransformerUtility,
+    KeyTransformerUtility.name:KeyTransformerUtility,
     PlainTextTransformerUtility.name:PlainTextTransformerUtility,
 }
 
@@ -333,7 +333,8 @@ class YAMLator(YAMLatorObjectDB, Tree):
         # but YAMLTransformer is recursively called
         _yt.evaluate()
         self.overlay(_yt.get('/_merge_data/'),_keychain)
-        # merging changes the root_dir...is that ok?
+
+        # merging changes the root_dir
         self.root_dir = _root_dir
 
     def set_config_attrs(self,set_all=False):
@@ -408,14 +409,6 @@ class YAMLator(YAMLatorObjectDB, Tree):
                     if isinstance(_value,OrderedDict):
                         _value = Tree(_value)
 
-                    # # TODO: this definition of True needs to be formalized for other transformers, like IfKey
-                    # if self.objdb.key_type(_node_key) == 'bool' and isinstance(_value,Tree):
-                    #     if any(map(lambda x: x.startswith('))?'), _node.keys())):
-                    #         return None
-                    #     else:
-                    #         # a boolean key with a tree value (that is not an if key node) is True (?)
-                    #         return True
-
                     if isinstance(_value,list):
                         _object_value = list(map(lambda x:self.get_object(_node_key,x),_value))
                     else:
@@ -423,6 +416,7 @@ class YAMLator(YAMLatorObjectDB, Tree):
 
                     if _DEBUG.CONFIG_ATTRS:
                         ic(_object_value)
+
                     setattr(self, _attr_name, _object_value)
                     _is_already_set[_attr_name] = True
 
@@ -495,21 +489,3 @@ class YAMLator(YAMLatorObjectDB, Tree):
             all_issues.extend(issues)
 
         return all_issues
-
-    def check_subs(self):
-        _unsubbed = Tree()
-
-        def _assert_not_unsubbed(value,keychain):
-            if not isinstance(value,list):
-                _values = [value]
-            else:
-                _values = value
-            for _value in _values:
-                ic(_value)
-                if type(_value) is str:
-                    _tokens = ValueTransformer()._tokenize(_value)
-                    if any(list(map(lambda x:is_variable_token(x),_tokens))):
-                        _unsubbed.get(keychain,value)
-
-        self.visit(value_process=_assert_not_unsubbed)
-        return _unsubbed
