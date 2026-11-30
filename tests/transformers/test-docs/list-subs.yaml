@@ -1,5 +1,6 @@
 basic-lists:
   input:
+    _yamlgator: "1.0"
     config:
       a:
         - value_0

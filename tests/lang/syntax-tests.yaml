@@ -1,6 +1,7 @@
 list-of-trees-valid:
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       b: B
       c: C
@@ -21,12 +22,14 @@ list-of-trees-valid:
 quoted-colon-in-if-valid:
   skip: n
   input:
+    _yamlgator: "1.0"
     is-prod: y
     endpoint: ))?{ is-prod :'https://mcshell.org:443' :'http://127.0.0.1:8000' }
 
 unclosed-brace-error:
   skip: n
   input:
+    _yamlgator: "1.0"
     bad: )){server/host
   expect_errors:
     - "Unclosed '{'"
@@ -34,6 +37,7 @@ unclosed-brace-error:
 invalid-slice-step-zero:
   skip: n
   input:
+    _yamlgator: "1.0"
     text: hello
     bad: ))text[::0]
   expect_errors:
@@ -42,6 +46,7 @@ invalid-slice-step-zero:
 circular-dependency-error:
   skip: n
   input:
+    _yamlgator: "1.0"
     service-a:
       endpoint: https://api.example.com/)){service-b/path}
     service-b:
@@ -54,6 +59,7 @@ circular-dependency-error:
 misplaced-for-in-value:
   skip: n
   input:
+    _yamlgator: "1.0"
     bad: ))${site in site-list}
   expect_errors:
     - "only valid in key position"
@@ -61,6 +67,7 @@ misplaced-for-in-value:
 ambiguous-unbraced-at:
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       pkg-versions:
         linux: 6.4.12
@@ -72,6 +79,7 @@ ambiguous-unbraced-at:
 unambiguous-braced-at:
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       pkg-versions:
         linux: 6.4.12

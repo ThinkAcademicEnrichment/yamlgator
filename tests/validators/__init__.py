@@ -7,11 +7,17 @@ class TestValidator(unittest.TestCase):
     tests_dir = pathlib.Path(__file__).absolute().parent.joinpath('test-docs')
     transformer_test_docs = pathlib.Path(__file__).absolute().parent.parent.joinpath('transformers/test-docs')
 
+    def _set_ygtr_version(self, input_tree,output_tree):
+        _yamgator_version = input_tree.odict.get('_yamlgator')
+        output_tree.odict = {**{'_yamlgator':_yamgator_version},**output_tree.odict}
+
+
     @debug_on(Exception)
     def test_basic(self):
         '''validate basic tests '''
 
         _tests_yaml = self.transformer_test_docs.joinpath('basic-tests.yaml')
+        ic(_tests_yaml)
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -70,6 +76,7 @@ class TestValidator(unittest.TestCase):
 
                 _input_tree = YAMLator(_test_tree.get('input/').copy(),root_dir=self.tests_dir)
                 _output_tree = _test_tree.get('output/').copy()
+                self._set_ygtr_version(_input_tree,_output_tree)
 
                 for _transformer_class_name in _transformer_class_names:
                     _transformer_class = globals().get(_transformer_class_name)

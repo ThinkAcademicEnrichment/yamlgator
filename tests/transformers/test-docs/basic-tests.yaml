@@ -3,6 +3,7 @@ single-key:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       b: B
       c: C
@@ -49,6 +50,7 @@ list-of-trees:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       b: B
       c: C
@@ -99,6 +101,7 @@ list-of-included-trees:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       - ./data/tree-data.yaml#u
       - ./data/tree-data.yaml#x
@@ -124,6 +127,7 @@ deep-trees:
     - YAMLTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       - ./data/tree-data.yaml#u
       - ./data/tree-data.yaml#uu
@@ -142,6 +146,7 @@ deep-var-trees:
     - YAMLTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     my-choice: uu
     a:
       - ./data/tree-data.yaml#u
@@ -162,6 +167,7 @@ context-var-trees:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     my-choice: uu
     a:
       - ./data/tree-data.yaml#u
@@ -205,6 +211,7 @@ basic:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     key-a:
       value_a
     key-b:
@@ -234,6 +241,7 @@ dashes:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     key-a:
       value_a
     key-b:
@@ -281,6 +289,7 @@ hierarchical-substitutions:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       key-a:
         value_a
@@ -347,6 +356,7 @@ keychains:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       key-a:
         key-b:
@@ -380,6 +390,7 @@ lists:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     key-a:
       value_a
     example-list:
@@ -433,6 +444,7 @@ pathvalue-list:
     - YAMLTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     pathvalue-list:
       - ./data/urls.yaml#
       - ./data/objects.yaml#
@@ -466,6 +478,7 @@ missing-keys:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       key-a:
         value_a
@@ -538,6 +551,7 @@ dfs-sub:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       a-key:
         A_VALUE
@@ -556,6 +570,7 @@ dfs-sub-2:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a-key:
       A_VALUE
     b-key:
@@ -573,6 +588,7 @@ at-list-vars:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       a:
         - value_0
@@ -616,6 +632,7 @@ at-vars:
     - AtTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     config:
       a-key:
         ))@
@@ -702,6 +719,7 @@ at-dependencies:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     work-dir:
       ))))@/
     some-other-dir:
@@ -718,6 +736,7 @@ at-bad-order-dependencies:
     - ValueTransformer
     - AtTransformer
   input:
+    _yamlgator: "1.0"
     work-dir:
       ))))@/
     some-other-dir:
@@ -735,6 +754,7 @@ at-bugs:
     - AtTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     a-list: >-
       item0
       item1
@@ -823,6 +843,7 @@ path-strings:
     - ValueTransformer
   skip: n
   input:
+    _yamlgator: "1.0"
     project-name: xtoo-simple-project
     work-dir: /mnt/xtoo2
     tmpfs-dir:
@@ -858,6 +879,7 @@ secret-keys:
 
   skip: n
   input:
+    _yamlgator: "1.0"
     a: A
     _project-name-template: ))@-project
     super-project-name: )){_project-name-template}
@@ -870,6 +892,7 @@ plaintext:
   transformer:
     - PlainTextTransformer
   input:
+    _yamlgator: "1.0"
     a: ./../../YAMLator/plaintext#
   output:
     a: |
@@ -885,6 +908,7 @@ nested-keys:
     - ValueTransformer
     - ValueTransformer
   input:
+    _yamlgator: "1.0"
     a:
       b: AB 
       c: AC 

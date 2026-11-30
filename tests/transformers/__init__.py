@@ -8,6 +8,10 @@ from tests import *
 class TestTransformer(unittest.TestCase):
     transformer_test_docs = pathlib.Path(__file__).absolute().parent.joinpath('test-docs')
 
+    def _set_ygtr_version(self, input_tree,output_tree):
+        _yamgator_version = input_tree.odict.get('_yamlgator')
+        output_tree.odict = {**{'_yamlgator':_yamgator_version},**output_tree.odict}
+
     @debug_on(Exception)
     def test_basic(self):
         '''apply a sequence of transformations '''
@@ -51,6 +55,7 @@ class TestTransformer(unittest.TestCase):
             _test_tree = _tests_tree.get(_test_name)
             _input_tree = _test_tree.get('input/').copy()
             _output_tree = _test_tree.get('output/').copy()
+            self._set_ygtr_version(_input_tree,_output_tree)
             KeyTransformer(_input_tree).evaluate()
             self.assertEqual(_input_tree.odict,_output_tree.odict)
 
@@ -91,6 +96,7 @@ class TestTransformer(unittest.TestCase):
                 _input_tree = _test_tree.get('input/').copy()
                 # we are changing tree structure here with the transform, so we cannot just overlay
                 _output_tree = _test_tree.get('output/').copy()
+                self._set_ygtr_version(_input_tree,_output_tree)
                 IfKeyTransformer(_input_tree).evaluate()
                 ValueTransformer(_input_tree).evaluate()
                 self.assertEqual(_input_tree.odict,_output_tree.odict)
@@ -169,6 +175,7 @@ class TestTransformer(unittest.TestCase):
             if not _skip == 'y':
                 _input_tree = _test_tree.get('input/').copy()
                 _output_tree = _test_tree.get('output/').copy()
+                self._set_ygtr_version(_input_tree,_output_tree)
                 ImportTransformer(_input_tree).evaluate()
                 self.assertEqual(_input_tree, _output_tree)
             else:
@@ -188,6 +195,7 @@ class TestTransformer(unittest.TestCase):
             if not _skip == 'y':
                 _input_tree = _test_tree.get('input/').copy()
                 _output_tree = _test_tree.get('output/').copy()
+                self._set_ygtr_version(_input_tree,_output_tree)
                 PlainTextTransformer(_input_tree).evaluate()
 
                 self.assertEqual(_input_tree, _output_tree)
@@ -275,6 +283,7 @@ class TestTransformer(unittest.TestCase):
             if not _skip == 'y':
                 _input_tree = _test_tree.get('input/').copy()
                 _output_tree = _test_tree.get('output/').copy()
+                self._set_ygtr_version(_input_tree,_output_tree)
                 ForKeyTransformer(_input_tree).evaluate()
                 ValueTransformer(_input_tree).evaluate()
                 self.assertEqual(_input_tree.odict, _output_tree.odict)

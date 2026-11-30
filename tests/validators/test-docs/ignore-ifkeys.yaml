@@ -3,6 +3,7 @@ test-1:
   transformers:
     - ValueTransformer
   input:
+    _yamlgator: "1.0"
     correct-str: YES!
     incorrect-str: NO!
     a-string:
@@ -41,6 +42,7 @@ test-2:
     - ValueTransformer
     - IfKeyTransformer
   input:
+    _yamlgator: "1.0"
     correct-str: YES!
     incorrect-str: NO!
     a-string:
@@ -74,6 +76,7 @@ test-3:
     - IfKeyTransformer
     - ValueTransformer
   input:
+    _yamlgator: "1.0"
     correct-str: YES!
     incorrect-str: NO!
     a-string:

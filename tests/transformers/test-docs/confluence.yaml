@@ -5,6 +5,7 @@ list-of-included-trees:
     - transform_values
   skip: n
   input:
+    _yamlgator: "1.0"
     a:
       - ./data/tree-data.yaml#u
       - ./data/tree-data.yaml#x
@@ -31,6 +32,7 @@ if-at-test-1:
     - transform_ats
     - transform_ifs
   input:
+    _yamlgator: "1.0"
     is-transformed: y
     a:
       b: Transformed
@@ -48,6 +50,7 @@ secret-keys:
     - transform_values
     - transform_ats
   input:
+    _yamlgator: "1.0"
     a: A
     _project-name-template: ))@-project
     super-project-name: )){_project-name-template}

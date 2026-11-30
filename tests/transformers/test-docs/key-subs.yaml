@@ -1,5 +1,6 @@
 all-test:
   input:
+    _yamlgator: "1.0"
     a-key:
       A_VALUE
     )){a-key}-key:
