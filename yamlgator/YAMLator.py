@@ -4,7 +4,8 @@ from .tree import *
 from .transformers import *
 from .objdb import *
 from .constants import *
-from .validators.AbstractValidator import AbstractValidator,scan_tree, syntax_results
+from .validators.AbstractValidator import AbstractValidator,scan_tree, syntax_results, ValidationIssue, ValidationResult
+from .validators.VersionValidator import validate_version
 
 import inspect
 
@@ -25,7 +26,7 @@ DEFAULT_UTILITIES= {
 class _DEBUG:
     YAMLator = False
     CONFIG_ATTRS = False
-    VALIDATE = False
+    VALIDATE = False 
     TRANSFORM = False
 
 
@@ -451,7 +452,7 @@ class YAMLator(YAMLatorObjectDB, Tree):
             _data.update({_config_datum:getattr(self,_config_datum)})
         return _data
 
-    def validate(self, context_tree=None) -> list:
+    def validate(self, context_tree=None, check_version=True) -> list:
         """Runs all available pre-flight validation checks.
 
         This method orchestrates the validation process by calling the `validate()`
@@ -469,9 +470,21 @@ class YAMLator(YAMLatorObjectDB, Tree):
             list: A consolidated list of all warning and error strings found
                 by the validators.
         """
+        all_issues: list[ValidationResult] = []
+
+        # Phase 0: Always-on spec version check
+        if check_version:
+            if _DEBUG.VALIDATE:
+                ic(f"running version validation")
+            version_issues = validate_version(self)
+            all_issues.extend(version_issues)
+            # Abort before parsing if the document targets an incompatible spec version
+            if any(i.issue_type is ValidationIssue.UNSUPPORTED_SPEC_VERSION for i in version_issues):
+                return all_issues
+
         # Phase 1: Single-pass EBNF scan + syntax errors
         scan = scan_tree(self)
-        all_issues = list(syntax_results(scan))
+        all_issues.extend(syntax_results(scan))
 
         # Phase 2: Modular semantic validation per utility
         for utility_name in DEFAULT_UTILITIES.keys():
