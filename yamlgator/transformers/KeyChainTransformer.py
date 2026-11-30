@@ -1,22 +1,21 @@
+from yamlgator.lang.syntax import SliceSpec
+from functools import _make_key
 from ..constants import *
 from ..tree import *
 from .Transformer import *
 
 from . import DEBUG
+from ..lang.syntax import SyntaxParser,ValueRef,ParsedMatch
+
+class _DEBUG:
+    syntax_parser = True
 
 class KeyChainTransformer(Transformer):
-    match_regex = \
-        f"{re.escape(KEY_OR_KEYCHAIN_OP)}[#]?{re.escape(KEYCHAIN_LEFT_BOUND)}?" + \
-        f"{REGEXES.KEYCHAIN}{REGEXES.KEY}/?{re.escape(KEYCHAIN_RIGHT_BOUND)}?" + \
-        f"(?:{re.escape('[')}[^]]*{re.escape(']')})?"
-
-    extract_regex = \
-        f"{re.escape(KEY_OR_KEYCHAIN_OP)}([#]?){re.escape(KEYCHAIN_LEFT_BOUND)}?" + \
-        f"({REGEXES.KEYCHAIN}{REGEXES.KEY}/?){re.escape(KEYCHAIN_RIGHT_BOUND)}?" + \
-        f"(?:{re.escape('[')}({REGEXES.DATA_INDEX}){re.escape(']')})?"
+    _syntax_parser = SyntaxParser()
+    _syntax_position = "value"  # override to "key" on KeyTransformer
+    _ref_type = ValueRef
 
     def __init__(self, odict_or_tree=None, context_tree=None, allow_tree_subs=True):
-        # super(KeyChainTransformer,self).__init__(odict_or_tree)
         super().__init__(odict_or_tree)
         self.context = context_tree
         self.allow_tree_subs = allow_tree_subs
@@ -44,48 +43,45 @@ class KeyChainTransformer(Transformer):
         return False
 
     def _match(self, line):
-        _m = re.match(rf"^(.*?)({self.match_regex})(.*)$", str(line))
-
-        if _m:
-            if DEBUG.KeyChainTransformer:
-                ic(str(line))
-                ic(_m.groups())
+        _m = self._syntax_parser.find_first(str(line), self._syntax_position, self._ref_type)
+        if _m and DEBUG.KeyChainTransformer:
+            ic(str(line))
+            ic(_m.groups())
         return _m
 
     def _extract(self, token):
-        _m = re.match(self.extract_regex,str(token))
-        if _m:
-            if DEBUG.KeyChainTransformer:
-                ic(token)
-                ic(_m.groups())
+        expr = self._syntax_parser.parse_token(str(token), "value", ValueRef)
 
+        if expr is None:
+            return None
+
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.stringify,expr.braced,expr.target,expr.index,expr.trailing_slash),
+        )
+
+        if DEBUG.AtTransformer:
+            ic(token)
+            ic(expr)
+            ic(_m.groups())
         return _m
 
     def _transform(self, parameters, keychain):
         if DEBUG.KeyChainTransformer:
             ic(parameters)
 
-        try:
-            _str_op, _keychain_param, _data_index = parameters
-        except ValueError:
-            _keychain_param, _data_index = parameters
-            _str_op = None
-
+        _is_stringified, _is_braced, _keychain_param, _data_index, _has_trailing_slash = parameters
 
         _local_context = self if not self.context else self.context
 
         _slice = None
         _local_context_keychain = None
 
-        if _data_index:
-            # slices take precedence so try to match first!
-            _m = re.match(REGEXES.SLICE, _data_index)
-            if _m:
-                # we found a slice
+        if _data_index is not None:
+            if isinstance(_data_index,SliceSpec):
+                _slice = _data_index.to_slice()
+            elif isinstance(_data_index,int):
                 _slice = _data_index
-                if DEBUG.KeyChainTransformer:
-                    ic(_slice)
-
             else:
                 # we found a local context
                 _local_context_keychain = _data_index
@@ -105,7 +101,7 @@ class KeyChainTransformer(Transformer):
                         ic(_msg)
                     return None
 
-            _substitution_value = None
+        _substitution_value = None
 
         try:
             _substitution_value = _local_context.get(_keychain_param)
@@ -127,7 +123,7 @@ class KeyChainTransformer(Transformer):
         elif isinstance(_substitution_value, Tree):
             # this is too ensure trees are substituted with ))# syntax are subbed as single line strings so bangs can use them are inputs
             
-            if _str_op:
+            if _is_stringified:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
@@ -144,14 +140,14 @@ class KeyChainTransformer(Transformer):
                 _substitution_value = None
 
         elif isinstance(_substitution_value, list):
-            if _str_op:
+            if _is_stringified:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
                 _substitution_value = repr(yaml.dump(_substitution_value))
 
         elif isinstance(_substitution_value, str):
-            if _str_op:
+            if _is_stringified:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)

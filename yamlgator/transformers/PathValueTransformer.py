@@ -1,5 +1,6 @@
 from ..constants import *
 from .ValueTransformer import *
+from ..lang.syntax import SyntaxParser, ParsedMatch, FileEmbed
 
 from . import DEBUG
 
@@ -9,20 +10,16 @@ class PathValueTransformerException(Exception):
 
 class PathValueTransformer(ValueTransformer):
     root_dir = None
-    ext = None
-    # the ? after # is critical. But why?
-    match_regex = rf'(?:{REGEXES.POSIX_RELATIVE}|{REGEXES.POSIX_ABSOLUTE})#?{REGEXES.KEYCHAIN}?(?:{REGEXES.KEY})?/?'
-    extract_regex = r'^([^#]+?)#([^\'\"]*)$'
+    exts = None
+    _syntax_parser = SyntaxParser()
+    _syntax_position = "value"
+    _ref_type = FileEmbed
 
     def __init__(self, odict_or_tree):
-        # if not hasattr(odict_or_tree, 'root_dir'):
-        #     raise PathValueTransformerException
-        # self.root_dir = odict_or_tree.root_dir
+        if self.exts is None: self.exts = tuple()
         super(PathValueTransformer,self).__init__(odict_or_tree)
 
-
     def select(self, stream, selector):
-        '''intpret a selctor string to select bytes from stream'''
         raise NotImplemented
 
     def _do_not_evaluate(self,value,keychain):
@@ -30,31 +27,18 @@ class PathValueTransformer(ValueTransformer):
         if isinstance(value,str) and len(value.split('\n')) > 1:
             return True
 
-    def _match(self, line):
-        # TODO: Note this
-        # we have to avoid matching the internal structure of a URI somehow...
-        _m = re.match(rf'([^:]*?)({self.match_regex})(.*)',str(line))
-        if _m:
-            if DEBUG.PathValueTransformer:
-                ic()
-                ic(line)
-                ic(_m.groups())
-        return _m
-
     def _extract(self, token):
-        if DEBUG.PathValueTransformer:
-            ic()
+        expr = self._syntax_parser.parse_token(str(token), "value", FileEmbed)
+        if expr is None:
+            return None
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.path,expr.fragment),
+        )
+        if DEBUG.YAMLTransformer:
             ic(token)
-        _m = re.match(self.extract_regex,str(token))
-        if _m:
-            if DEBUG.PathValueTransformer:
-                ic()
-                ic(token)
-                ic(_m.groups())
-        # else:
-            # if DEBUG.PathValueTransformer:
-            #     _msg = f'No path selector match for {token}!'
-            #     ic(_msg)
+            ic(expr)
+            ic(_m.groups())
         return _m
 
     def _transform(self, parameters, keychain):
@@ -67,25 +51,21 @@ class PathValueTransformer(ValueTransformer):
         if DEBUG.PathValueTransformer:
             ic(_path)
             ic(_selector)
-            ic(self.ext)
+            ic(self.exts)
 
-        if _ext != self.ext:
+        if _ext and _ext not in self.exts:
             if DEBUG.PathValueTransformer:
-                _msg = f'wrong ext {_ext}, not {self.ext}'
+                _msg = f'wrong ext {_ext}, not in {self.exts}'
+                ic(_msg)
+            return None
+        # treat no extension as plaintext
+        elif _ext is None and self.exts != PLAINTEXT_EXTENSIONS:
+            if DEBUG.PathValueTransformer:
+                _msg = f'no file extension but {self.exts} required'
                 ic(_msg)
             return None
 
-        # only transform paths with the right extension!!!
-        # if self.ext and _path.name.split('.')[-1] != self.ext:
-        #     if DEBUG.PathValueTransformer:
-        #         _msg = f'wrong extension {_path.name.split(".")[-1]} not {self.ext}'
-        #         ic(_msg)
-        #     return None
-        # elif self.ext is None and _path.name.split('.')[-1] != _path.name :
-        #     if DEBUG.PathValueTransformer:
-        #         _msg = f'Found a plain text file to read'
-        #         ic(_msg)
-
+            return None
 
         # we handle absolute paths in yaml selectors
         if pathlib.Path(_path_str).is_absolute():

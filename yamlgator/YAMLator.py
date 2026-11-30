@@ -4,18 +4,21 @@ from .tree import *
 from .transformers import *
 from .objdb import *
 from .constants import *
+from .validators.AbstractValidator import AbstractValidator,scan_tree, syntax_results, ValidationIssue, ValidationResult
+from .validators.VersionValidator import validate_version
 
+import inspect
 
 DEFAULT_UTILITIES= {
-    AtTransformerUtility.name:AtTransformerUtility,
-    ValueTransformerUtility.name:ValueTransformerUtility,
     ImportTransformerUtility.name:ImportTransformerUtility,
-    BangTransformerUtility.name:BangTransformerUtility,
-    YAMLTransformerUtility.name:YAMLTransformerUtility,
-    KeyTransformerUtility.name:KeyTransformerUtility,
     ForKeyTransformerUtility.name:ForKeyTransformerUtility, 
     IfKeyTransformerUtility.name:IfKeyTransformerUtility,
     IfTransformerUtility.name:IfTransformerUtility,
+    ValueTransformerUtility.name:ValueTransformerUtility,
+    AtTransformerUtility.name:AtTransformerUtility,
+    YAMLTransformerUtility.name:YAMLTransformerUtility,
+    BangTransformerUtility.name:BangTransformerUtility,
+    KeyTransformerUtility.name:KeyTransformerUtility,
     PlainTextTransformerUtility.name:PlainTextTransformerUtility,
 }
 
@@ -23,7 +26,7 @@ DEFAULT_UTILITIES= {
 class _DEBUG:
     YAMLator = False
     CONFIG_ATTRS = False
-    VALIDATE = False
+    VALIDATE = False 
     TRANSFORM = False
 
 
@@ -331,7 +334,8 @@ class YAMLator(YAMLatorObjectDB, Tree):
         # but YAMLTransformer is recursively called
         _yt.evaluate()
         self.overlay(_yt.get('/_merge_data/'),_keychain)
-        # merging changes the root_dir...is that ok?
+
+        # merging changes the root_dir
         self.root_dir = _root_dir
 
     def set_config_attrs(self,set_all=False):
@@ -406,14 +410,6 @@ class YAMLator(YAMLatorObjectDB, Tree):
                     if isinstance(_value,OrderedDict):
                         _value = Tree(_value)
 
-                    # # TODO: this definition of True needs to be formalized for other transformers, like IfKey
-                    # if self.objdb.key_type(_node_key) == 'bool' and isinstance(_value,Tree):
-                    #     if any(map(lambda x: x.startswith('))?'), _node.keys())):
-                    #         return None
-                    #     else:
-                    #         # a boolean key with a tree value (that is not an if key node) is True (?)
-                    #         return True
-
                     if isinstance(_value,list):
                         _object_value = list(map(lambda x:self.get_object(_node_key,x),_value))
                     else:
@@ -421,6 +417,7 @@ class YAMLator(YAMLatorObjectDB, Tree):
 
                     if _DEBUG.CONFIG_ATTRS:
                         ic(_object_value)
+
                     setattr(self, _attr_name, _object_value)
                     _is_already_set[_attr_name] = True
 
@@ -455,13 +452,15 @@ class YAMLator(YAMLatorObjectDB, Tree):
             _data.update({_config_datum:getattr(self,_config_datum)})
         return _data
 
-    def validate(self, context_tree=None) -> list:
+    def validate(self, context_tree=None, check_version=True) -> list:
         """Runs all available pre-flight validation checks.
 
         This method orchestrates the validation process by calling the `validate()`
         method on its registered transformer utilities. It is designed to support
         a gradual rollout of the validation framework, safely ignoring any
         utilities that have not yet implemented the `validate()` method.
+
+        Runs syntax validation once, then dispatches semantic validation to each utility.
 
         Args:
             context_tree (YAMLator, optional): An external context tree to be
@@ -471,31 +470,35 @@ class YAMLator(YAMLatorObjectDB, Tree):
             list: A consolidated list of all warning and error strings found
                 by the validators.
         """
-        all_issues = []
+        all_issues: list[ValidationResult] = []
+
+        # Phase 0: Always-on spec version check
+        if check_version:
+            if _DEBUG.VALIDATE:
+                ic(f"running version validation")
+            version_issues = validate_version(self)
+            all_issues.extend(version_issues)
+            # Abort before parsing if the document targets an incompatible spec version
+            if any(i.issue_type is ValidationIssue.UNSUPPORTED_SPEC_VERSION for i in version_issues):
+                return all_issues
+
+        # Phase 1: Single-pass EBNF scan + syntax errors
+        scan = scan_tree(self)
+        all_issues.extend(syntax_results(scan))
+
+        # Phase 2: Modular semantic validation per utility
         for utility_name in DEFAULT_UTILITIES.keys():
             utility = getattr(self, utility_name)(context_tree=context_tree)
-            if hasattr(utility, 'validate'):
-                if _DEBUG.VALIDATE:
-                    _msg = f"running {utility_name} validation"
-                    ic(_msg)
-                issues = utility.validate()
-                all_issues.extend(issues)
-        return all_issues
+            if not hasattr(utility, "validate"):
+                continue
+            if _DEBUG.VALIDATE:
+                ic(f"running {utility_name} validation")
 
-    def check_subs(self):
-        _unsubbed = Tree()
-
-        def _assert_not_unsubbed(value,keychain):
-            if not isinstance(value,list):
-                _values = [value]
+            if isinstance(utility, AbstractValidator):
+                issues = utility.validate(scan=scan, include_syntax=False)
             else:
-                _values = value
-            for _value in _values:
-                ic(_value)
-                if type(_value) is str:
-                    _tokens = ValueTransformer()._tokenize(_value)
-                    if any(list(map(lambda x:is_variable_token(x),_tokens))):
-                        _unsubbed.get(keychain,value)
+                issues = utility.validate()
 
-        self.visit(value_process=_assert_not_unsubbed)
-        return _unsubbed
+            all_issues.extend(issues)
+
+        return all_issues

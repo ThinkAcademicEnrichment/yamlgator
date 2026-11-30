@@ -10,32 +10,13 @@ class KeyTransformerException(Exception):
 
 class KeyTransformer(KeyChainTransformer):
     name = 'transform_keys'
-    match_regex = \
-        f"{re.escape(KEY_OR_KEYCHAIN_OP)}{re.escape(KEYCHAIN_LEFT_BOUND)}?" + \
-        f"{REGEXES.KEYCHAIN}{REGEXES.KEY}/?{re.escape(KEYCHAIN_RIGHT_BOUND)}?" + \
-        f"(?:{re.escape('[')}[^]]*{re.escape(']')})?"
-
-    extract_regex = \
-        f"{re.escape(KEY_OR_KEYCHAIN_OP)}{re.escape(KEYCHAIN_LEFT_BOUND)}?" + \
-        f"({REGEXES.KEYCHAIN}{REGEXES.KEY}/?){re.escape(KEYCHAIN_RIGHT_BOUND)}?" + \
-        f"(?:{re.escape('[')}({REGEXES.DATA_INDEX}){re.escape(']')})?"
+    _syntax_parser = SyntaxParser()
+    _syntax_position = "key"
+    # keys and values look the same for this simple transformer
+    _ref_type = ValueRef
 
     def __init__(self, odict_or_tree=None, context_tree=None, allow_tree_subs=False):
         super(KeyTransformer,self).__init__(odict_or_tree, context_tree, False)
-
-    # def _do_not_evaluate(self, value, keychain):
-    #     # do not evaluate inside unevaluated conditionals
-    #     if keychain and keychain[-1].startswith('_'):
-    #         if DEBUG.KeyTransformer:
-    #             _msg = f'NOT EVALUATING {keychain}'
-    #             ic(_msg)
-    #         return True
-    #     elif keychain and any(list(map(lambda key:key.startswith('))?'),keychain))):
-    #         if DEBUG.KeyTransformer:
-    #             _msg = f'NOT EVALUATING {keychain}'
-    #             ic(_msg)
-    #         return True
-    #     return False
 
     def _replace_node_key(self, node, node_key, _transformed_key):
 
@@ -98,7 +79,6 @@ class KeyTransformer(KeyChainTransformer):
                     _transformed_token = _token
                 elif isinstance(_transformed_token, list):
                     raise KeyTransformerException(f'Are you really trying to turn a list into a key?')
-                    # _transformed_token = self._yaml_list_transformer(_transformed_token)
                 if DEBUG.KeyTransformer:
                     ic(_transformed_token)
 

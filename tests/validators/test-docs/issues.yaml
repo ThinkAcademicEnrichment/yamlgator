@@ -27,5 +27,6 @@ circular-subs:
       bad-token: ))service-ff//THINGS
 
   validation-issues:
+    - MISSING_SPEC_VERSION
     - UNDEFINED_VARIABLE
     - CIRCULAR_DEPENDENCY

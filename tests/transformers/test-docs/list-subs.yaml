@@ -1,5 +1,6 @@
 basic-lists:
   input:
+    _yamlgator: "1.0"
     config:
       a:
         - value_0
@@ -17,6 +18,7 @@ basic-lists:
       g: ))a/
       h: ))#a
       i: ))#a/
+      j: )){a/}
 
   output:
     config:
@@ -31,3 +33,7 @@ basic-lists:
         '''a:\n- value_0\n- value_1\n- value_2\n'''
       i:
         '''- value_0\n- value_1\n- value_2\n'''
+      j:
+       - value_0
+       - value_1
+       - value_2
