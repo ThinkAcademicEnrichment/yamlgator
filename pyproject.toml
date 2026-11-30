@@ -1,20 +1,54 @@
 [project]
 name = "yamlgator"
 version = "1.0.0"
-description = "A macro language for yaml documents."
-authors = [{name="jeff",email="jeff@thinkae.org"}]
+description = "A YAML preprocessor, macro engine, and templating language for dynamic configurations."
+authors = [{ name = "Jeff", email = "jeff@thinkae.org" }]
+license = "MPL-2.0"
+license-files = ["LICENSE"]
 readme = "README.md"
-packages = [{include = "yamlgator"}]
+requires-python = ">=3.10"
+keywords = [
+    "yaml",
+    "preprocessor",
+    "macro",
+    "templating",
+    "configuration",
+    "config",
+    "dsl",
+    "devops",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Pre-processors",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Systems Administration",
+    "Topic :: Text Processing :: Markup",
+    "Topic :: Utilities",
+]
+dependencies = [
+    "pyyaml",
+    "astor",
+    "yarl",
+]
+
+[project.urls]
+Homepage = "https://github.com/ThinkAcademicEnrichment/yamlgator"
+Repository = "https://github.com/ThinkAcademicEnrichment/yamlgator"
+Documentation = "https://github.com/ThinkAcademicEnrichment/yamlgator/blob/main/SPEC.md"
+Issues = "https://github.com/ThinkAcademicEnrichment/yamlgator/issues"
+
+[tool.poetry]
+packages = [{ include = "yamlgator" }]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.poetry.dependencies]
-python = "^3.10"
-pyyaml = "*"
-astor = "*"
-yarl = "*"
-
-
-
