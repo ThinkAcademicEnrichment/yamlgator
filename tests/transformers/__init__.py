@@ -6,13 +6,13 @@ from yamlgator.transformers import ValueTransformer
 from tests import *
 
 class TestTransformer(unittest.TestCase):
-    tests_dir = pathlib.Path(__file__).absolute().parent.joinpath('test-docs')
+    transformer_test_docs = pathlib.Path(__file__).absolute().parent.joinpath('test-docs')
 
     @debug_on(Exception)
     def test_basic(self):
         '''apply a sequence of transformations '''
 
-        _tests_yaml = self.tests_dir.joinpath('basic-tests.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('basic-tests.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -25,17 +25,14 @@ class TestTransformer(unittest.TestCase):
                 _transformer_class_names = _test_tree.get('transformer/')
                 if not isinstance(_transformer_class_names,list):
                     _transformer_class_names = [_transformer_class_names]
-
+                # _input_tree = YAMLator(_test_tree.get('input/').copy(),root_dir=self.transformer_test_docs)
                 _input_tree = _test_tree.get('input/').copy()
                 _output_tree = _test_tree.get('input/').copy()
                 _output_tree.overlay(_test_tree.get('output/'))
 
                 for _transformer_class_name in _transformer_class_names:
                     _transformer_class = globals().get(_transformer_class_name)
-                    if _transformer_class in (YAMLTransformer,PlainTextTransformer,ImportTransformer):
-                        _transformer_class(_input_tree,root_dir=self.tests_dir).evaluate()
-                    elif _transformer_class in (BangTransformer,ValueTransformer, AtTransformer, IfTransformer):
-                        _transformer_class(_input_tree).evaluate()
+                    _transformer_class(_input_tree).evaluate()
                 self.assertEqual(_input_tree, _output_tree)
             else:
                 print(f'skipping basic-tests:{_test_name}')
@@ -44,7 +41,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_key_subs(self):
-        _tests_yaml = self.tests_dir.joinpath('key-subs.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('key-subs.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -61,7 +58,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_list_subs(self):
-        _tests_yaml = self.tests_dir.joinpath('list-subs.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('list-subs.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -81,7 +78,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_if_keys(self):
-        _tests_yaml = self.tests_dir.joinpath('if-keys.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('if-keys.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -110,7 +107,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_if_vars(self):
-        _tests_yaml = self.tests_dir.joinpath('if-vars.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('if-vars.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -134,7 +131,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_context(self):
-        _tests_yaml = self.tests_dir.joinpath('context.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('context.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
         for _test_name in _tests_tree.keys():
@@ -161,7 +158,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_import(self):
-        _tests_yaml = self.tests_dir.joinpath('imports.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('imports.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -180,7 +177,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_plaintext(self):
-        _tests_yaml = self.tests_dir.joinpath('plaintext.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('plaintext.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
@@ -243,7 +240,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_at_if_vars(self):
-        _tests_yaml = self.tests_dir.joinpath('if-at-vars.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('if-at-vars.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
         for _test_name in _tests_tree.keys():
@@ -266,7 +263,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_fors(self):
-        _tests_yaml = self.tests_dir.joinpath('fors.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('fors.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
             _tests_tree.validate()
@@ -288,7 +285,7 @@ class TestTransformer(unittest.TestCase):
 
     @debug_on(Exception)
     def test_bangs(self):
-        _tests_yaml = self.tests_dir.joinpath('bang.yaml')
+        _tests_yaml = self.transformer_test_docs.joinpath('bang.yaml')
 
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
