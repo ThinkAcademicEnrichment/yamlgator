@@ -35,6 +35,12 @@ FALSE_VALUES = \
     + ("false","False","FALSE",)\
     + ("off","Off","OFF")
 
+YAML_EXTENSIONS = {"yaml", "yml"}
+PLAINTEXT_EXTENSIONS = {"txt",}
+
+# Add any non-keychain mode fragments here if applicable (e.g., {"/", "raw"})
+RESERVED_FRAGMENTS = {"/"}
+
 class REGEXES:
     
     BOOL_VALUE = r'|'.join(TRUE_VALUES) + r'|' + r'|'.join(FALSE_VALUES)
@@ -46,21 +52,6 @@ class REGEXES:
     PATH_TYPE_KEY = rf'{KEY}-(?:path|dir)$'
     URL_TYPE_KEY = rf'{KEY}-url$'
 
-    SLICE = r':?-?\d+:?'
-    DATA_INDEX = rf'{KEYCHAIN}{KEY}/?|{SLICE}'
-
-    OR_SEP = r'|'
-    AND_SEP = r'&'
-    CASE_SEP = r':'
-
-    # this is all wrapped up in logical expression parsing
-    LOGICAL_KEY_EXP = \
-        rf'[{OR_SEP}{AND_SEP}]?\s*!?\s*[^=!{AND_SEP}{OR_SEP}]+\s*(?:[!=]=\s*!?\s*[^=!{AND_SEP}{OR_SEP}]+)?'
-
-    LOGICAL_EXP = \
-        rf'[{OR_SEP}{AND_SEP}]?\s*!?\s*[^=!{AND_SEP}{OR_SEP}{CASE_SEP}]+(?:\[{DATA_INDEX}\])?\s*(?:[!=]=\s*!?\s*[^=!{AND_SEP}{OR_SEP}{CASE_SEP}]+)?'
-
-
 def bool_factory(x):
     if not re.match(REGEXES.BOOL_VALUE, x):
         raise Exception(f"{x} is not a recognized boolean string")
@@ -70,13 +61,11 @@ def bool_factory(x):
         x = False
     return x
 
-
 DEFAULT_KEY_TYPES = dict(
     path = (REGEXES.PATH_TYPE_KEY, (pathlib.Path,)),
     url = (REGEXES.URL_TYPE_KEY,(yarl.URL,)),
     bool = (REGEXES.BOOL_TYPE_KEY,(bool_factory,))
 )
-
 
 def is_variable_token(token):
     if str(token)[:len(KEY_OR_KEYCHAIN_OP)] == KEY_OR_KEYCHAIN_OP:
