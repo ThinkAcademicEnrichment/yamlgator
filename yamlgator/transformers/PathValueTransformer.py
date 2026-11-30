@@ -26,13 +26,6 @@ class PathValueTransformer(ValueTransformer):
         if isinstance(value,str) and len(value.split('\n')) > 1:
             return True
 
-    # def _match(self, line):
-    #     _m = self._syntax_parser.find_first(str(line), "value", FileEmbed)
-    #     if _m and DEBUG.YAMLTransformer:
-    #         ic(str(line))
-    #         ic(_m.groups())
-    #     return _m
-
     def _extract(self, token):
         expr = self._syntax_parser.parse_token(str(token), "value", FileEmbed)
         if expr is None:
