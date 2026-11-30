@@ -1,6 +1,6 @@
 # yamlgator
 
-`yamlgator` is a powerful YAML preprocessor and macro engine designed to make your configuration files dynamic and manageable. It transforms simple, templated YAML files into fully resolved, complex configurations by handling variables, conditionals, file imports, Python code execution, and more, turning your static YAML into a powerful programming environment.
+`yamlgator` is a powerful YAML preprocessor and macro engine designed to make your configuration files dynamic and manageable. It transforms simple, templated YAML files into fully resolved, complex configurations by handling variables, conditionals, loops, file imports, Python code execution, and more.
 
 ## Installation
 
@@ -14,26 +14,28 @@ pip install yamlgator
 
 The workflow is straightforward:
 
-1.  Create a YAML file using `yamlgator`'s special `)) ` syntax for dynamic transformations.
-2.  Load your root YAML file using `YAMLator.load()`. This parses the file and prepares it for transformation.
-3.  Call the `.transform()` method on the loaded object to process all macros and directives.
-4.  Use the resulting `Tree` object, which can be dumped back to a standard YAML string or accessed directly.
+1. Create a YAML file with the required `_yamlgator: "1.0"` header and `))` directives.
+2. Load your root YAML file using `YAMLator.load()`.
+3. Optionally run `.validate()` for pre-flight syntax, cycle, and semantic checks.
+4. Call `.transform()` to resolve all directives into a standard `Tree` object.
 
 Here is a "Hello, World" example:
 
 ```python
 from yamlgator import YAMLator
 
-# 1. A YAML string with a variable placeholder
+# 1. A YAML string with a v1.0 header and a variable placeholder
 yaml_string = """
+_yamlgator: "1.0"
 name: world
 message: Hello ))name!
 """
 
 # 2. Load the YAML
-yator = YAMLator.load(yaml_string)
+yator = YAMLator.load(io.StringIO(yaml_string))
 
-# 3. Transform it
+# 3. Validate and transform it
+assert yator.validate() == []
 resolved_tree = yator.transform()
 
 # 4. Use the result
@@ -43,16 +45,16 @@ print(resolved_tree)
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 name: world
 message: Hello world!
-
 ```
 
 ---
 
 ## Transformations Reference
 
-`yamlgator`'s power comes from its various transformation directives. All directives start with `))`.
+`yamlgator`'s power comes from its transformation directives. All directives start with `))`.
 
 ### Value Substitution (`transform_values`)
 
@@ -62,6 +64,7 @@ Substitutes placeholders with values defined elsewhere in the tree. Use `))key` 
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 server:
   host: 127.0.0.1
   port: 8080
@@ -76,6 +79,7 @@ user: Alice
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 server:
   host: 127.0.0.1
   port: 8080
@@ -87,11 +91,12 @@ user: Alice
 ```
 
 #### Path Values
-Because of the `keychain` single key syntax (e.g. `))name` above) to lookup strings, path type values must be handled in a particular way, either by escaping a path seperator or using braces. This same type of escaping must be done for `-` characters as well.
+Because of the unbraced single-key syntax (e.g., `))name`), path separators immediately following an unbraced reference must be doubled (`//`), or the reference must be wrapped in braces (`)){work-dir}/tmpfs`). For braced references, an unwrap `/` always goes *inside* the braces (`)){a/}`); any `/` outside `}` is literal text.
 
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 project-name: my-project
 work-dir: /mnt/work
 tmpfs-dir:
@@ -111,6 +116,7 @@ log-2-dir:
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 project-name: my-project
 work-dir: /mnt/work
 tmpfs-dir:
@@ -134,6 +140,7 @@ Uses a variable to define the name of a key itself, allowing for dynamic structu
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 a-key:
   A_VALUE
 )){a-key}-key:
@@ -168,23 +175,18 @@ key-j:
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 a-key:
   A_VALUE
 A_VALUE-key:
   A_VALUE_2
 A_VALUE_2-key:
   A_VALUE_3
-
 b-key:
   c-key:
     C_VALUE
 C_VALUE-key:
   C_VALUE_2
-C_VALUE_2-holds-a-dict:
-  dict-key-1:
-    DICT_VAL_1
-  dict-key-2:
-    DICt_VAL_2
 key-d:
   key-e:
     A_VALUE:
@@ -203,16 +205,82 @@ key-j:
       X
     key-y:
       Y
-
 ```
 
-### Positional Variables (`transform_ats`)
+### Looping Keys (`transform_for_keys`)
 
-Accesses values relative to the current node's position. `))@` refers to the value of a sibling key within the same block, and `))@[-1]` refers to the parent block, enabling powerful relative lookups.
+Iterates over a YAML list using `))${var in iterable}/:` to dynamically expand a template block once per item. The trailing `/` strips the loop wrapper key and merges each iteration's keys into the parent mapping.
 
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
+site-list:
+  - alpha
+  - beta
+sites:
+  alpha:
+    port: 8001
+  beta:
+    port: 8002
+primary-domains:
+  alpha:
+    alpha.example
+  beta:
+    beta.example
+reverse-proxy:
+  ))${site in site-list}:
+    ))site:
+      upstream: http://127.0.0.1:)){sites/)){site}/port}
+))${site-name in site-list}/:
+  caddy-conf: |
+    www.))primary-domains/))site-name {
+      import access_log
+      redir https://))primary-domains/))site-name{uri} permanent
+    }
+```
+
+**Output:**
+
+```yaml
+_yamlgator: '1.0'
+site-list:
+  - alpha
+  - beta
+sites:
+  alpha:
+    port: 8001
+  beta:
+    port: 8002
+primary-domains:
+  alpha:
+    alpha.example
+  beta:
+    beta.example
+reverse-proxy:
+  alpha:
+    upstream: http://127.0.0.1:8001
+  beta:
+    upstream: http://127.0.0.1:8002
+caddy-conf: |
+  www.alpha.example {
+    import access_log
+    redir https://alpha.example{uri} permanent
+  }
+  www.beta.example {
+    import access_log
+    redir https://beta.example{uri} permanent
+  }
+```
+
+### Positional Variables (`transform_ats`)
+
+Accesses key names relative to the current node's position. `))@` refers to the current key name, `)){@}` to its full keychain, and `))@[-1]` to the parent key name.
+
+**Input:**
+
+```yaml
+_yamlgator: "1.0"
 config:
   a-key:
     ))@
@@ -252,7 +320,7 @@ config:
     ext: xz
     fetch-urls:
       - https://cdn.kernel.org/pub/))@[-1]/kernel/)){))@[-1]/vVx}/))@[-1]-)){))@[-1]/version}.tar.)){))@[-1]/ext}
-  # This can be a useful idiom for complex configurations when a value is undefined; the trailing slash here is required
+  # Staged directive idiom: emits ))project-type/ for downstream resolution
   project-type:
     ))))@/
 ```
@@ -260,6 +328,7 @@ config:
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 config:
   a-key:
     a-key
@@ -299,26 +368,27 @@ config:
     ext: xz
     fetch-urls:
       - https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.4.12.tar.xz
-    project-type:
-        ))project-type/ 
+  project-type:
+    ))project-type/
 ```
 
 ### Conditional Values (`transform_ifs`)
 
-Sets a value based on a condition, using a ternary-like syntax: `))?{condition: value_if_true: value_if_false}`. The `&`, `|` and `!` operators are supported. Unquoted strings are treated as keychains, quoted strings are treaded as such. Notice how cases are written, with no space between the `:` and the case expression.
+Sets a value based on a condition using `))?{condition :value_if_true :value_if_false}`. Supports `|`, `&`, `==`, `!=`, `!`, parentheses, and quoted strings (including colons inside quotes).
 
 **Input:**
 
 ```yaml
-
+_yamlgator: "1.0"
 settings:
   debug_mode: true
   log_level: ))?{debug_mode :DEBUG :INFO}
-# Note the ))@ use to specify the settings-2/debug_mode key
-# Otherwise settings/debug_mode is selected by the depth-first rule for ambiguous keys
+# Use ))@[-1] to target settings-2/debug_mode instead of settings/debug_mode
 settings-2:
   debug_mode: n
   log_level: ))?{ ! ))@[-1]/debug_mode :INFO :DEBUG}
+is-prod: y
+endpoint: ))?{ is-prod :'https://mcshell.org:443' :'http://127.0.0.1:8000' }
 
 a:
   f: A
@@ -329,23 +399,25 @@ c: |
   text
 d: False
 e: ))?{ b == a/f & 'hello' == a/g :c :'I am False' }
-# You can use an empty case for the false condition; returns an empty string
+# Omitting the false branch returns an empty string
 f: ))?{ b != a/f & 'hello' == a/g :'I am True' }
 g: ))?{ b == a/f & 'hello' == a/g :'I am True' }
-h: ))?{ b  !=  a/f  &  'hello'  ==  a/g  :'I am True'  :'I am False'  }
+h: ))?{ b != a/f & 'hello' == a/g :'I am True' :'I am False' }
 i: ))?{ b == a/f | 'hello' == a/g :c :d }
-
 ```
 
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 settings:
   debug_mode: true
   log_level: DEBUG
 settings-2:
   debug_mode: n
   log_level: INFO
+is-prod: y
+endpoint: https://mcshell.org:443
 a:
   f: A
   g: hello
@@ -361,16 +433,16 @@ h: I am True
 i: |
   some multiline
   text
-  
 ```
 
 ### Conditional Keys (`transform_if_keys`)
 
-Includes or excludes an entire block of YAML based on a condition. The key of the block itself becomes the condition.
+Includes or excludes an entire block of YAML based on a condition.
 
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 is-a: y
 some-data: hello
 more-data: goodbye
@@ -389,7 +461,7 @@ more-data: goodbye
 even-more-data: hohum
 a-string:
   hello
-# Slicing is permitted in comparisons 
+# Slicing is permitted in comparisons
 ))?{a-string[:-1] == 'hell'}/:
   yes:
     correct:
@@ -408,6 +480,7 @@ enable_monitoring: false
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 is-a: y
 some-data: hello
 more-data: goodbye
@@ -424,7 +497,7 @@ enable_monitoring: false
 
 ### File Merging (`transform_imports`)
 
-Merges the contents of an external YAML file into the current tree. The `))+` directive is followed by the key to merge into and the path to the file.
+Merges the contents of an external YAML file into the current tree using `))+key`.
 
 **`data/tree-data.yaml`:**
 
@@ -438,7 +511,7 @@ x:
 
 uu:
   vv: ./more-tree-data.yaml#uu/vv/
-  ww: ./more-tree-data.yaml#uu/vv/
+  ww: ./more-tree-data.yaml#uu/ww/
 ```
 
 **`data/more-tree-data.yaml`:**
@@ -452,8 +525,9 @@ uu:
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 config:
-  # Paths are relative to the current file and must use the './' syntax
+  # Paths are relative to the current file and must use './' or '/'
   ))+some-data:
     ./data/tree-data.yaml#uu
   ))+some-more-data:
@@ -463,6 +537,7 @@ config:
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 config:
   uu:
     vv: VV
@@ -473,33 +548,35 @@ config:
 
 ### YAML Embedding (`transform_yaml`)
 
-Embeds an entire external YAML file as a structured value under a key, using `./data/tree-data.yaml` and `./data/more-tree-data.yaml` as defined above. Note the optional use of a `yaml` list to sequence a set of embeddings under a single key.
+Embeds an external YAML file or fragment as a structured value under a key, using `./data/tree-data.yaml` and `./data/more-tree-data.yaml` defined above.
 
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 my-choice: uu
 a:
   - ./data/tree-data.yaml#u
   - ./data/tree-data.yaml#))my-choice
-
 ```
 
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
+my-choice: uu
 a:
   u:
     v: V
     w: W
   uu:
     vv: VV
-    ww: VV
+    ww: WW
 ```
 
 ### Plain Text Embedding (`transform_plaintext`)
 
-Embeds the raw content of any file as a multiline string. This is perfect for including scripts, queries, or documents. Just append a `#` to the filename.
+Embeds the raw content of any file as a multiline string by appending `#` to the filename.
 
 **`./data/plaintext.txt`:**
 
@@ -516,15 +593,17 @@ Here is some plain text.
 **Input:**
 
 ```yaml
+_yamlgator: "1.0"
 config:
   a-key: A_VALUE
   some-plaintext-data:
-    ./data/a-plain-file#
+    ./data/plaintext.txt#
 ```
 
 **Output:**
 
 ```yaml
+_yamlgator: '1.0'
 config:
   a-key: A_VALUE
   some-plaintext-data: |
@@ -538,10 +617,11 @@ config:
 ```
 
 ### Python Execution (`transform_bangs`)
-Its is possible to subclass `YAMLator` to create custom transformers inline.
+
+Subclass `YAMLator` to expose custom Python functions callable inline via `))!func(args)`.
 
 ```python
-from YAMLgator import YAMLator
+from yamlgator import YAMLator
 
 class BangYAMLator(YAMLator):
     def short_uuid(self):
@@ -562,8 +642,9 @@ class BangYAMLator(YAMLator):
 
     def replace(self, s, char1, char2):
         return str(s).replace(char1, char2)
-    
+
 yaml_string = """
+_yamlgator: "1.0"
 short-id: ))!short_uuid()
 long-id: ))!uuid()
 token: ))!token_hex(16)
@@ -571,25 +652,18 @@ now: ))!date('%Y-%m-%dT%H:%M:%S.%f')
 a-key: xxx-xxx
 substring-to-replace: 'x-x'
 replacement-substring: y_y
-# Notice the two forms of escaping the '-' character, similar to '/' escaping
-# string arguments to ))! functions must be quoted
 replace-))substring-to-replace/-with-)){replacement-substring}-in-))a-key: ))!replace('))a-key','))substring-to-replace','))replacement-substring')
 """
 
-# 2. Load the YAML
-bangyator = BangYAMLator.load(yaml_string)
-
-# 3. Transform it
+bangyator = BangYAMLator.load(io.StringIO(yaml_string))
 resolved_tree = bangyator.transform()
-
-# 4. Use the result
 print(resolved_tree)
-
 ```
 
 **Output (example):**
 
 ```yaml
+_yamlgator: '1.0'
 short-id: 08de
 long-id: 08de36da-8da6-11f0-bf3d-107b444d8de9
 token: 286488924293f9a8339917f4195c02b1
@@ -602,24 +676,22 @@ replace-x-x-with-y_y-in-xxx-xxx: xxy_yxx
 
 ## Validation
 
-Before you run a potentially complex transformation, you can perform a "pre-flight" check using the `.validate()` method. It scans the `YAMLator` object for issues like circular dependencies, undefined variables, and invalid syntax, creating a record of the issue.
+Before running a transformation, call `.validate()` to perform pre-flight version, syntax, circular-dependency, undefined-variable, ambiguity, and embedded-file checks.
 
 ```python
 from yamlgator import YAMLator
 
-yaml_string="""
+yaml_string = """
+_yamlgator: "1.0"
 service-a:
-  # The endpoint for service-a depends on the location of service-b
   endpoint: https://api.example.com/)){service-b/path}
 
 service-b:
-  # The path for service-b is built using the asset location from service-c
   path: v2/data/)){service-c/assets}
 
 service-c:
-  # The asset location for service-c incorrectly points back to service-a's endpoint
   assets: static/)){service-a/endpoint}
-  # a common idiom
+
 service-d:
   widgets: ))service-d
 
@@ -631,32 +703,37 @@ service-f:
 service-g:
   bad-token: ))service-ff//THINGS
 """
-yator = YAMLator.load(yaml_string)
+yator = YAMLator.load(io.StringIO(yaml_string))
 
-all_issues = yator.validate()
-for issue in all_issues:
+for issue in yator.validate():
     print(f"\t{issue}")
 ```
 
 **Output:**
+
 ```terminaloutput
-    Circular dependency found: service-b/path -> service-c/assets -> service-a/endpoint
+    Circular dependency found: service-a/endpoint -> service-b/path -> service-c/assets
     Warning: Undefined variable ')){config/unknown-stuff}' is found.
+    Warning: Undefined variable '))service-ff' is found.
 ```
 
 ## Hidden Keys
 
-Appending any key name with an underscore hides it from the transformation engine while allowing its value to be accessed via the `))` syntax.
+Prefixing any key name with an underscore (`_`) hides it from the transformation engine while allowing its value to be accessed via `))` syntax.
 
-**Input**
+**Input:**
+
 ```yaml
+_yamlgator: "1.0"
 a: A
 _project-name-template: ))@-project
 super-project-name: )){_project-name-template}
 ```
 
-**Output**
+**Output:**
+
 ```yaml
+_yamlgator: '1.0'
 a: A
 _project-name-template: ))@-project
 super-project-name: super-project-name-project
@@ -664,23 +741,13 @@ super-project-name: super-project-name-project
 
 ## Advanced Usage: Automatic Type Conversion
 
-`yamlgator` can automatically convert string values from your YAML file into rich Python objects like `pathlib.Path`, `yarl.URL`, or `bool` when you use the `set_config_attrs()` method.
-
-This works by convention. When you create a subclass of `YAMLator`, you can define uppercase attributes on it. When you call `set_config_attrs()`, `yamlgator` maps the keys from your YAML file to these attributes. If a YAML key matches a specific naming pattern, its value is automatically cast to the corresponding Python type.
-
-Here are the key naming conventions:
+`yamlgator` can automatically convert string values from your YAML file into rich Python objects like `pathlib.Path`, `yarl.URL`, or `bool` when you use `set_config_attrs()`.
 
 | Key Pattern | Description | Converted Type |
 | :--- | :--- | :--- |
 | `is-` or `use-` (prefix) | For boolean flags (e.g., `is-enabled`). | `bool` |
 | `-path` or `-dir` (suffix) | For file system paths (e.g., `output-dir`). | `pathlib.Path` |
 | `-url` (suffix) | For URLs (e.g., `api-url`). | `yarl.URL` |
-
-#### Complete Example
-
-Here’s how to put it all together.
-
-**1. Python Subclass (`my_config.py`)**
 
 ```python
 import pathlib
@@ -691,39 +758,20 @@ class MyConfig(YAMLator):
     WORK_DIR = None
     IS_PRODUCTION = None
     API_URL = None
-```
 
-**2. YAML Configuration (`config.yaml`)**
-
-```yaml
+yaml_string = """
+_yamlgator: "1.0"
 config:
   work-dir: /tmp/data
   is-production: y
   api-url: https://api.example.com
-```
+"""
 
-**3. Loading and Verifying**
-
-```python
-import pathlib
-from yarl import URL
-# Assuming my_config.py and config.yaml are in the same directory
-from my_config import MyConfig
-
-# Load the YAML file
-config = MyConfig.load("config.yaml")
-
-# Transform and set attributes
+config = MyConfig.load(io.StringIO(yaml_string))
 config.transform()
 config.set_config_attrs()
 
-# Verify the types
-print(f"WORK_DIR: {config.WORK_DIR} (type: {type(config.WORK_DIR)})")
-print(f"IS_PRODUCTION: {config.IS_PRODUCTION} (type: {type(config.IS_PRODUCTION)})")
-print(f"API_URL: {config.API_URL} (type: {type(config.API_URL)})")
-
 assert isinstance(config.WORK_DIR, pathlib.Path)
-assert isinstance(config.IS_PRODUCTION, bool)
-assert config.IS_PRODUCTION is True
+assert isinstance(config.IS_PRODUCTION, bool) and config.IS_PRODUCTION is True
 assert isinstance(config.API_URL, URL)
 ```
