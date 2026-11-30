@@ -1,5 +1,6 @@
 test-1:
   input:
+    _yamlgator: "1.0"
     a:
       gg:
         a:
@@ -17,6 +18,7 @@ test-1:
 
 test-2:
   input:
+    _yamlgator: "1.0"
     a:
       b:
         c: ABC
@@ -25,7 +27,130 @@ test-2:
         c: C
     f: ))c
     g: ))c[d/e]
+    h: ))c[a]
+    hh: ))c/[a]
+    i: ))e/[d/]
+    j: c
+    k: ))))j//[a]
   output:
     f: ABC
     g: C
+    h: ABC
+    hh: ABC
+    i: 
+      c: C
+    k: ABC
 
+complex-context:
+  input:
+    _yamlgator: "1.0"
+
+
+    x-arch: amd64
+    xtoo-build-data:
+      amd64:
+        kernel-arch: x86_64
+        # generic amd64 xtaget
+        generic:
+          chost: x86_64-pc-linux-gnu
+          cflags: -mtune=generic -O2 -pipe
+          cpu-flags: mmx mmxext sse sse2
+        generic-v2:
+          chost: x86_64-pc-linux-gnu
+          cflags: -march=x86-64-v2 -O2 -pipe
+          cpu-flags: mmx mmxext popcnt sse sse2 sse3 sse4_1 sse4_2 ssse3
+        zen:
+          chost: x86_64-pc-linux-gnu
+          cflags: -march=znver1 -O2 -pipe
+          cpu-flags: aes avx avx2 f16c fma3 mmx mmxext pclmul popcnt rdrand sha sse
+            sse2 sse3 sse4_1 sse4_2 sse4a ssse3
+    decoy:
+      deeper:
+        amd64:
+          arch-kernel: WRONG_GLOBAL_MATCH
+
+    zen:
+      data:
+        make.defaults:
+          CFLAGS="))))x-arch//zen/cflags[xtoo-build-data]"
+
+    x-specialization: zen 
+    kernel-arch-linux:
+      ))))x-arch//kernel-arch[xtoo-build-data]
+    target:
+      ))))x-arch//))x-specialization//chost[xtoo-build-data]
+    cflags:
+      ))))x-arch//))x-specialization//cflags[xtoo-build-data]
+
+  output:
+    zen:
+      data:
+        make.defaults:
+          CFLAGS="-march=znver1 -O2 -pipe"
+    kernel-arch-linux: x86_64
+    target: x86_64-pc-linux-gnu
+    cflags: -march=znver1 -O2 -pipe
+
+complex-context-2:
+  transformer:
+    - ValueTransformer
+    - ValueTransformer
+
+
+  input:
+    _yamlgator: "1.0"
+    x-subarch: armv6j_hardfp_musl
+    xtoo-profile-map:
+      armv4tl: armv4t
+      armv5tel: armv5te
+      armv6j: armv6j_sf
+      armv6j_hardfp: armv6j_hf
+      armv6j_hardfp_musl: armv6j_hf/musl
+      armv7a: armv7a_hf
+      armv7a_hardfp: armv7a_hf
+      armv7a_hardfp_musl: armv7a_hf/musl       
+
+    arm:
+      gentoo:
+        data:
+          eapi: 8
+          name: xtoo:subarch/arm/gentoo
+          parent: gentoo:default/linux/arm/23.0/))))x-subarch//[xtoo-profile-map]
+  output:
+    arm:
+      gentoo:
+        data:
+          eapi: 8
+          name: xtoo:subarch/arm/gentoo
+          parent: gentoo:default/linux/arm/23.0/armv6j_hf/musl
+
+complex-context-3:
+  input:
+    _yamlgator: "1.0"
+
+    x-arch: amd64
+    x-specialization: zen
+
+    ))+profile-data:
+      ./data/profile.yaml#config/_xtoo_data/xtoo-build-data
+
+    zen:
+      data:
+        make.defaults:
+          CFLAGS="))))x-arch//zen/cflags[xtoo-build-data]"
+
+    kernel-arch-linux:
+      ))))x-arch//kernel-arch[xtoo-build-data]
+    target:
+      ))))x-arch//))x-specialization//chost[xtoo-build-data]
+    cflags:
+      ))))x-arch//))x-specialization//cflags[xtoo-build-data]
+
+  output:
+    zen:
+      data:
+        make.defaults:
+          CFLAGS="-march=znver1 -O2 -pipe"
+    kernel-arch-linux: x86_64
+    target: x86_64-pc-linux-gnu
+    cflags: -march=znver1 -O2 -pipe

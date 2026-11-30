@@ -1,6 +1,7 @@
 # Don't put ats in ifs !!!
 test-1:
   input:
+    _yamlgator: "1.0"
     config:
       use-ccache: y
       ccache-conf: |-

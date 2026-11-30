@@ -1,5 +1,6 @@
 issues:
   input:
+    _yamlgator: "1.0"
     service-a:
       # The endpoint for service-a depends on the location of service-b
       endpoint: https://api.example.com/)){service-b/path}

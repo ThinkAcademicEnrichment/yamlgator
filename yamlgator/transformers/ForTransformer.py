@@ -4,19 +4,24 @@ from ..constants import *
 from ..tree import *
 from .ValueTransformer import *
 from .KeyTransformer import *
-
+from ..lang.syntax import ForKey
 
 from . import DEBUG
+
+# dict concat
+from functools import reduce
+import operator
 
 class ForTransformerException(Exception):
     pass
 
 
 # TODO: using self.context needs tests
-class ForTransformer(KeyTransformer):
+class ForKeyTransformer(KeyTransformer):
     name = 'transform_fors'
-    match_regex = rf"{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.FOR}"
-    extract_regex = rf'{re.escape(KEY_OR_KEYCHAIN_OP)}{REGEXES.FOR_EXP}'
+    _syntax_position = "key"
+    _ref_type = ForKey 
+
 
     def __init__(self, odict_or_tree=None, context_tree=None, **kwargs):
         odict_or_tree = OrderedDict() if odict_or_tree is None else odict_or_tree
@@ -27,22 +32,21 @@ class ForTransformer(KeyTransformer):
             ic(odict_or_tree)
             ic(context_tree)
 
-    def _match(self, line):
-        _m = re.match(rf"^(.*?)({self.match_regex})(.*)$", str(line))
-        if _m:
-            if DEBUG.ForTransformer:
-                ic()
-                ic(str(line))
-                ic(_m.groups())
-        return _m
-
     def _extract(self, token):
-        _m = re.match(self.extract_regex,str(token))
+        expr = self._syntax_parser.parse_token(str(token), "key", ForKey)
+
+        if expr is None:
+            return None
+
+        _m = ParsedMatch(
+            raw=str(token),
+            _groups=(expr.var_name,expr.iterable,expr.concat_mode),
+        )
+
         if DEBUG.ForTransformer:
-            if _m:
-                ic()
-                ic(token)
-                ic(_m.groups())
+            ic(token)
+            ic(expr)
+            ic(_m.groups())
         return _m
 
     def _transform(self,parameters,keychain):
@@ -50,49 +54,44 @@ class ForTransformer(KeyTransformer):
             ic()
             ic(parameters)
             ic(keychain)
-        _exp, = parameters 
-        _loop_var,_list_var = tuple(map(lambda x:x.strip(),_exp.split('in')))
-        _loop_vals = self.get(keychain+[_list_var,''])
-
-        return _loop_var,_loop_vals
+        _loop_var,_list_var,_has_trailing_slash = parameters
+        _loop_vals = self.get([_list_var,''])
+        if not isinstance(_loop_vals,list): _loop_vals = [] 
+        return _loop_var,_loop_vals,_has_trailing_slash
 
     def _pre_evaluate(self, node, keychain):
         if DEBUG.ForTransformer:
             ic()
-            ic(node)
             ic(keychain)
 
         if self._do_not_evaluate(node, keychain):
             return
 
         for _node_key in copy(list(node.keys())):
-            _tmp_key = _node_key
-
-            _tokenized_key = self._tokenize(_tmp_key)
+            # we do not tokenize the key
+            # it should just be a single token by definition: a for key
+            _token = _node_key
+            _m = self._extract(_token)
+            if _m is None:
+                continue
             if DEBUG.ForTransformer:
-                ic(_tokenized_key)
+                ic(_m)
 
-            _transformed_lines = []
-            _transformed_key = []
+            _loop_var, _loop_values,_has_trailing_slash = \
+                self._transform(_m.groups(), keychain)
+            if _loop_values:
+                self._unroll_node_key(
+                    node,_node_key,_loop_var,_loop_values,_has_trailing_slash)
 
-            for _token in _tokenized_key:
-                _transformed_token = _token
-                _match = self._extract(_token)
-                if _match is not None:
-                    _loop_var, _loop_values = self._transform(_match.groups(), keychain)
-                else:
-                    continue
-
-                self._unroll_node_key(node,_node_key,_loop_var,_loop_values)
-
-    def _unroll_node_key(self, node, node_key, _loop_var, _loop_vals):
+    def _unroll_node_key(self, node, node_key, loop_var, loop_vals,has_trailing_slash):
 
         if DEBUG.ForTransformer:
             ic()
             ic(node)
             ic(node_key)
-            ic(_loop_var)
-            ic(_loop_vals)
+            ic(loop_var)
+            ic(loop_vals)
+            ic(has_trailing_slash)
 
         _node_copy = deepcopy(node)
         _key_index = list(_node_copy.keys()).index(node_key)
@@ -112,14 +111,16 @@ class ForTransformer(KeyTransformer):
             ic(_for_body_tree.print())
 
         _unrolls = []
-        for _loop_val in _loop_vals:
+
+        # never sub in empty values
+        for _loop_val in filter(lambda x:x,loop_vals):
             _unrolls.append(_for_body_tree.copy())
 
             ValueTransformer(
                 _unrolls[-1],
                 context_tree=Tree(
                     OrderedDict({
-                        _loop_var:_loop_val
+                        loop_var:_loop_val
                     }
                     ))).evaluate()
 
@@ -127,7 +128,7 @@ class ForTransformer(KeyTransformer):
                 _unrolls[-1],
                 context_tree=Tree(
                     OrderedDict({
-                        _loop_var:_loop_val
+                        loop_var:_loop_val
                     }
                     ))).evaluate()
 
@@ -138,14 +139,23 @@ class ForTransformer(KeyTransformer):
                 ic(_unrolls[-1].print())
                 ic(node)
             
-        # dict concat
-        from functools import reduce
-        import operator
 
-        _roll = reduce(operator.or_,[_unroll.odict for _unroll in _unrolls])
-        for _key,_val in _roll.items():
-            node[_key] = _val
- 
+        if not has_trailing_slash:
+            _roll = reduce(operator.or_,[_unroll.odict for _unroll in _unrolls])
+            for _key,_val in _roll.items():
+                node[_key] = _val
+        else:
+            if isinstance(list(_unrolls[0].odict.values())[0],list):
+                # list aggregation
+                [_unrolls[0].aget(*list(_unroll.odict.items())[0]) for _unroll in _unrolls[1:]]
+                for _key,_val in _unrolls[0].odict.items():
+                    node[_key] = _val
+            elif isinstance(list(_unrolls[0].odict.values())[0],str):
+                # str concatenation
+                _aggregate_str = reduce(operator.concat,[list(_unroll.odict.values())[0] for _unroll in _unrolls])
+                _key = list(_unrolls[0].odict.keys())[0]
+                node[_key] = _aggregate_str
+
         for _key in list(_node_copy.keys())[_key_index + 1:]:
             if DEBUG.ForTransformer:
                 _msg = f'rotating {_key}'
@@ -153,6 +163,6 @@ class ForTransformer(KeyTransformer):
             _value = node.pop(_key)
             node[_key] = _value
 
-class ForTransformerUtility(ForTransformer):
+class ForKeyTransformerUtility(ForKeyTransformer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args,**kwargs)

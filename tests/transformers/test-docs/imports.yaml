@@ -1,5 +1,6 @@
 test-1:
   input:
+    _yamlgator: "1.0"
     config:
       ))+some-data:
         ./data/tree-data.yaml#
@@ -17,6 +18,7 @@ test-1:
         ww: VV
 test-2:
   input:
+    _yamlgator: "1.0"
     config:
       ))+some-data:
         ./data/tree-data.yaml#uu
@@ -27,6 +29,7 @@ test-2:
         ww: VV
 test-3:
   input:
+    _yamlgator: "1.0"
     config:
       ))+some-data:
         ./data/tree-data.yaml#uu/
@@ -37,6 +40,7 @@ test-3:
 # this demos the automatic ValueTransformation of path values in an import key
 test-4:
   input:
+    _yamlgator: "1.0"
     config:
       import-path:
         ./data/tree-data.yaml
@@ -51,6 +55,7 @@ test-4:
 # test overlaying of imported trees
 test-5:
   input:
+    _yamlgator: "1.0"
     import-path:
       ./data/tree-data.yaml
     ))+some-import-data:
@@ -78,6 +83,7 @@ test-5:
       ww: ./more-tree-data.yaml#uu/vv/
   test-6:
     input:
+      _yamlgator: "1.0"
       import-path:
         ./data/tree-data.yaml
       ))+some-import-data:

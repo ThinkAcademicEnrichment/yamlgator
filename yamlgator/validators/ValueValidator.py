@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from os import sync
 from ..constants import *
+from ..lang.syntax import IfExpr, ForKey, ValueRef, AtRef, BangCall, ValueRef
 from ..tree import *
-from .AbstractValidator import  *
-from .issues import *
+from .AbstractValidator import AbstractValidator, ScanResult, syntax_results
+from .issues import ValidationIssue, ValidationResult
 
 class _DEBUG:
     ValueValidator = True
@@ -11,126 +13,208 @@ class _DEBUG:
 
 class ValueValidator(AbstractValidator):
     """
-    Validates a tree for issues related to variable substitution, such as
-    circular dependencies, and undefined or unused variables, before the
-    main transformation process is run.
+    Validates a tree for syntax errors, circular dependencies, and undefined
+    variables before the main transformation process is run.
     """
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
 
-    def validate(self, context_tree: AbstractValidator = None) -> list[ValidationResult]:
-        """Runs all value-related validation checks.
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
 
-        Args:
-            context_tree (AbstractValidator, optional): An external context tree
-                for resolving variables. Defaults to None.
+    def validate(self, context_tree: Tree | None = None, scan: ScanResult | None = None, include_syntax: bool = True, ) -> list[ValidationResult]:
+        """Runs syntax, cycle, and undefined-variable validation in a single tree scan."""
 
-        Returns:
-            list[ValidationResult]: A list of all validation issues found.
-        """
-        issues = []
-        issues.extend(self._find_circular_dependencies())
-        issues.extend(self._find_undefined_variables(context_tree))
+        ctx = context_tree if context_tree is not None else self.context_tree
+        scan = scan or self._scan_tokens()
+
+        issues: list[ValidationResult] = []
+        if include_syntax:
+            # 1. Include syntax issues for unit tests; see YAMLator.validate()
+            issues.extend(self._syntax_results(scan))
+
+        # 2. Static circular dependency detection (3-color DFS)
+        issues.extend(self._find_circular_dependencies(scan))
+
+        # 3. Undefined variable detection (respecting ForKey loop scopes & context_tree)
+        issues.extend(self._find_undefined_variables(ctx, scan))
+
+        # 4. Ambigous keys
+        issues.extend(self._find_ambiguous_expressions(scan))
+
         return issues
 
+    def _find_circular_dependencies(
+        self, scan: ScanResult | None = None
+    ) -> list[ValidationResult]:
+        """Detects cyclical dependencies using 3-color DFS over static references."""
+        scan = scan or self._scan_tokens()
 
-    def _find_circular_dependencies(self) -> list[ValidationResult]:
-        """Detects cyclical dependencies in the variable graph.
+        known_set = set(scan.known_paths)
+        short_map: dict[str, list[str]] = {}
+        for p in scan.known_paths:
+            short_map.setdefault(p.rsplit("/", 1)[-1], []).append(p)
 
-        Returns:
-            list[ValidationResult]: A list of validation results for any cycles found.
-        """
-        _reduced_tree = self.reduce()
-        _visited = []
-        _issues = []
+        def resolve(target: str) -> str | None:
+            if target in known_set:
+                return target
+            matches = short_map.get(target)
+            return matches[0] if matches else None
 
-        def _find_cycles(node, keychain):
-            keychain_str = ''
-            # Parse the variable token to get the keychain string to test
-            for var_token in node:
-                if var_token.startswith(KEY_OR_KEYCHAIN_OP):
-                    if '{' in var_token and '}' in var_token:
-                        # Handles cases like ')){a/b/c}'
-                        start_index = len(KEY_OR_KEYCHAIN_OP) + 1
-                        keychain_str = var_token[start_index:-1]
-                    else:
-                        # Handles cases like '))a-key'
-                        start_index = len(KEY_OR_KEYCHAIN_OP)
-                        keychain_str = var_token[start_index:]
-
-                    if keychain_str in _visited:
-                        _issues.append(ValidationResult(
-                            issue_type=ValidationIssue.CIRCULAR_DEPENDENCY,
-                            message=ValidationIssue.CIRCULAR_DEPENDENCY.value.format(path=' -> '.join(_visited))
-                        ))
-                        while _visited:
-                            _visited.pop()
+        # Build adjacency list from both value-position and key-position ValueRefs
+        edges: dict[str, list[str]] = {}
+        for token_map in (scan.tokens_by_path, scan.key_tokens_by_path):
+            for path, toks in token_map.items():
+                bound = scan.bound_vars_by_path.get(path, set())
+                for tok in toks:
+                    if not isinstance(tok, ValueRef):
                         continue
+                    target = self._static_ref_target(tok)
+                    if not target or target.split("/", 1)[0] in bound:
+                        continue
+                    resolved = resolve(target)
+                    if resolved is None or resolved == path:
+                        continue
+                    adj = edges.setdefault(path, [])
+                    if resolved not in adj:
+                        adj.append(resolved)
 
-                    _visited.append(keychain_str)
-                    entry_keychain = keychain_str.split('/')
-                    raise TreeVisitRestartException(entry_keychain)
+        # 0 = unvisited, 1 = visiting (on current recursion stack), 2 = visited
+        color: dict[str, int] = {}
+        stack: list[str] = []
+        seen_cycles: set[tuple[str, ...]] = set()
+        issues: list[ValidationResult] = []
 
-        _reduced_tree.visit(value_process=_find_cycles)
+        def dfs(u: str) -> None:
+            color[u] = 1
+            stack.append(u)
+            for v in edges.get(u, ()):
+                state = color.get(v, 0)
+                if state == 1:
+                    cycle = stack[stack.index(v):]
+                    sig = tuple(sorted(cycle))
+                    if sig not in seen_cycles:
+                        seen_cycles.add(sig)
+                        issues.append(
+                            ValidationResult(
+                                issue_type=ValidationIssue.CIRCULAR_DEPENDENCY,
+                                message=ValidationIssue.CIRCULAR_DEPENDENCY.value.format(
+                                    path=" -> ".join(cycle)
+                                ),
+                                keychain=v,
+                            )
+                        )
+                elif state == 0:
+                    dfs(v)
+            stack.pop()
+            color[u] = 2
 
-        return _issues
-
-    def _find_undefined_variables(self, context_tree: AbstractValidator = None) -> list[ValidationResult]:
-        """Finds variables whose referenced keychains cannot be resolved in the tree.
-
-        This method works by parsing each used variable token (e.g., ')){my/key}')
-        to extract its keychain ('my/key'). It then attempts to resolve that
-        keychain using `self.get()`. If the keychain cannot be resolved in either
-        the current tree or the optional context_tree, it is marked as undefined.
-
-        Args:
-            context_tree (AbstractValidator, optional): An external tree to use
-                as a secondary source for variable definitions. Defaults to None.
-
-        Returns:
-            list[ValidationResult]: A list of issues for any undefined variables.
-        """
-        issues = []
-        used_vars_map = self.invert()
-
-        for var_token in used_vars_map.keys():
-            # Parse the variable token to get the keychain string to test
-            keychain_str = ''
-            if '{' in var_token and '}' in var_token:
-                # Handles cases like ')){a/b/c}'
-                start_index = len(KEY_OR_KEYCHAIN_OP) + 1
-                keychain_str = var_token[start_index:-1]
-            else:
-                # Handles cases like '))a-key'
-                start_index = len(KEY_OR_KEYCHAIN_OP)
-                keychain_str = var_token[start_index:]
-
-            # An empty keychain (e.g., from '))/' or ')){/}') refers to the
-            # root, which always exists, so we can skip checking it.
-            if not keychain_str or keychain_str == '/':
-                continue
-
-            # Check if the keychain is defined in self or the context_tree
-            is_defined = False
-            try:
-                # Check the current tree first
-                self.get(keychain_str)
-                is_defined = True
-            except KeyError:
-                # If not in the current tree, check the context_tree if it exists
-                if context_tree:
-                    try:
-                        context_tree.get(keychain_str)
-                        is_defined = True
-                    except KeyError:
-                        # Not defined in the context_tree either
-                        pass
-
-            # If the keychain was not resolved in any context, it's undefined
-            if not is_defined:
-                issues.append(ValidationResult(
-                    issue_type=ValidationIssue.UNDEFINED_VARIABLE,
-                    message=ValidationIssue.UNDEFINED_VARIABLE.value.format(variable=var_token)
-                ))
+        for node in list(edges.keys()):
+            if color.get(node, 0) == 0:
+                dfs(node)
 
         return issues
+
+    def _find_undefined_variables(
+        self,
+        context_tree: AbstractValidator | None = None,
+        scan: ScanResult | None = None,
+    ) -> list[ValidationResult]:
+        """Finds static references (and ForKey iterables) not defined in self or context_tree."""
+        scan = scan or self._scan_tokens()
+        issues: list[ValidationResult] = []
+        reported: set[str] = set()
+
+        def check_target(target: str, source_path: str, bound: set[str]) -> None:
+            if not target or target == "/" or target in reported:
+                return
+            if target.split("/", 1)[0] in bound:
+                return
+
+            defined = False
+            for tree in (self, context_tree):
+                if tree is None:
+                    continue
+                try:
+                    tree.get(target)
+                    defined = True
+                    break
+                except KeyError:
+                    pass
+
+            if not defined:
+                reported.add(target)
+                display = self._format_ref_token(target)
+                issues.append(
+                    ValidationResult(
+                        issue_type=ValidationIssue.UNDEFINED_VARIABLE,
+                        message=ValidationIssue.UNDEFINED_VARIABLE.value.format(
+                            variable=display
+                        ),
+                        keychain=source_path,
+                    )
+                )
+
+        # Check value-position references
+        for path, toks in scan.tokens_by_path.items():
+            bound = scan.bound_vars_by_path.get(path, set())
+            for tok in toks:
+                if isinstance(tok, ValueRef):
+                    target = self._static_ref_target(tok)
+                    if target:
+                        check_target(target, path, bound)
+
+        # Check key-position references and ))${var in iterable} targets
+        for path, toks in scan.key_tokens_by_path.items():
+            bound = scan.bound_vars_by_path.get(path, set())
+            for tok in toks:
+                if isinstance(tok, ValueRef):
+                    target = self._static_ref_target(tok)
+                    if target:
+                        check_target(target, path, bound)
+                # TODO: move this to a dedicated ForKeyTransformer validator
+                elif isinstance(tok, ForKey) and KEY_OR_KEYCHAIN_OP not in tok.iterable:
+                    check_target(tok.iterable.strip("/"), path, bound)
+
+        return issues
+
+    def _find_ambiguous_expressions(
+        self, scan: ScanResult | None = None
+    ) -> list[ValidationResult]:
+        """Flag unbraced '))path/' immediately followed by another directive."""
+        scan = scan or self._scan_tokens()
+        issues: list[ValidationResult] = []
+        directive_types = (AtRef, ValueRef, IfExpr, BangCall)
+
+        for token_map in (scan.tokens_by_path, scan.key_tokens_by_path):
+            for path, toks in token_map.items():
+                for left, right in zip(toks, toks[1:]):
+                    if (
+                        isinstance(left, ValueRef)
+                        and not left.braced
+                        and left.trailing_slash
+                        and left.index is None
+                        and isinstance(right, directive_types)
+                    ):
+                        issues.append(
+                            ValidationResult(
+                                issue_type=ValidationIssue.AMBIGUOUS_EXPRESSION,
+                                message=ValidationIssue.AMBIGUOUS_EXPRESSION.value.format(
+                                    left=f")){left.target}",
+                                    right=self._describe_token(right),
+                                ),
+                                keychain=path,
+                            )
+                        )
+        return issues
+
+    @staticmethod
+    def _describe_token(tok) -> str:
+        if isinstance(tok, AtRef):
+            off = f"[{tok.offset}]" if tok.offset is not None else ""
+            return f")){{@ {off}}}".replace(" ", "") if tok.braced else f"))@{off}"
+        if isinstance(tok, ValueRef):
+            return f")){{{tok.target}}}" if tok.braced else f")){tok.target}"
+        if isinstance(tok, BangCall):
+            return f"))!{tok.func_name}(...)"
+        if isinstance(tok, IfExpr):
+            return f"))?{{{tok.condition}...}}"
+        return str(tok)

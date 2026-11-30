@@ -1,0 +1,6 @@
+test-1:
+  input:
+    _yamlgator: "1.0"
+    ))+bad-import:
+      ./file-is-not-here.yaml#config
+    

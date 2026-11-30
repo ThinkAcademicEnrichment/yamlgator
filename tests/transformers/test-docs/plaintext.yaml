@@ -1,5 +1,6 @@
 test-1:
   input:
+    _yamlgator: "1.0"
     config:
       some-plaintext-data:
         ./data/a-plain-file#
