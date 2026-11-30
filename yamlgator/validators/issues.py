@@ -16,6 +16,8 @@ class ValidationIssue(Enum):
         "Warning: Unbraced directive '{left}' immediately followed by '{right}' "
         "is pass-order dependent; wrap in ')){{...}}' to disambiguate."
     )
+    MISSING_FILE = "Missing embedded file '{path}' (resolved to '{resolved}')."
+    MISSING_SELECTOR = "Referenced document {path} is missing {fragment} key."
 
 @dataclass
 class ValidationResult:
