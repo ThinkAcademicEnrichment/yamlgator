@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from os import sync
 from ..constants import *
 from ..lang.syntax import IfExpr, ForKey, ValueRef, AtRef, BangCall, ValueRef
 from ..tree import *
-from .AbstractValidator import AbstractValidator, ScanResult
+from .AbstractValidator import AbstractValidator, ScanResult, syntax_results
 from .issues import ValidationIssue, ValidationResult
 
 class _DEBUG:
@@ -19,27 +20,16 @@ class ValueValidator(AbstractValidator):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-    def validate(self, context_tree: AbstractValidator | None = None, scan: ScanResult | None = None, include_syntax: bool = True, ) -> list[ValidationResult]:
+    def validate(self, context_tree: Tree | None = None, scan: ScanResult | None = None, include_syntax: bool = True, ) -> list[ValidationResult]:
         """Runs syntax, cycle, and undefined-variable validation in a single tree scan."""
 
         ctx = context_tree if context_tree is not None else self.context_tree
         scan = scan or self._scan_tokens()
 
         issues: list[ValidationResult] = []
-        # 1. Syntax errors from SyntaxParser
-        for err in scan.syntax_issues:
-            issues.append(
-                ValidationResult(
-                    issue_type=ValidationIssue.SYNTAX_ERROR,
-                    message=ValidationIssue.SYNTAX_ERROR.value.format(
-                        location=f"{err.keychain}:{err.line_no}:{err.col}",
-                        detail=err.message,
-                    ),
-                    keychain=err.keychain,
-                    line_no=err.line_no,
-                    col=err.col,
-                )
-            )
+        if include_syntax:
+            # 1. Include syntax issues for unit tests; see YAMLator.validate()
+            issues.extend(self._syntax_results(scan))
 
         # 2. Static circular dependency detection (3-color DFS)
         issues.extend(self._find_circular_dependencies(scan))
