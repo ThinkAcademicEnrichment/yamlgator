@@ -9,7 +9,7 @@ class PlainTextTransformerException(Exception):
 
 class PlainTextTransformer(PathValueTransformer):
     name = 'transform_plaintext'
-    ext = None
+    exts = PLAINTEXT_EXTENSIONS
 
     def __init__(self, odict_or_yamlator_or_tree, context_tree=None, allow_tree_subs=False,root_dir=None):
 
@@ -32,13 +32,14 @@ class PlainTextTransformer(PathValueTransformer):
             ic()
             ic(keychain)
 
+        # catch the FileNotFound instead
         # let's avoid a syscall that's going to fail
-        if any(map(is_variable_token,keychain.split('/'))):
-            if DEBUG.PlainTextTransformer:
-                _msg = f'found unsubbed vars'
-                ic(_msg)
-                ic(keychain)
-            return None
+        # if any(map(is_variable_token,keychain.split('/'))):
+        #     if DEBUG.PlainTextTransformer:
+        #         _msg = f'found unsubbed vars'
+        #         ic(_msg)
+        #         ic(keychain)
+        #     return None
 
         _stream_path = pathlib.Path(stream.name)
 
@@ -50,7 +51,3 @@ class PlainTextTransformer(PathValueTransformer):
 
         return _plain_text
 
-
-class PlainTextTransformerUtility(PlainTextTransformer):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)

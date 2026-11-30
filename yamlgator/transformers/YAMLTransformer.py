@@ -9,7 +9,7 @@ class YAMLTransformerException(Exception):
 
 class YAMLTransformer(PathValueTransformer):
     name = 'transform_yaml'
-    ext = 'yaml'
+    exts = YAML_EXTENSIONS
 
     def __init__(self, odict_or_yamlator_or_tree, context_tree=None, allow_tree_subs=False, root_dir=None):
 
@@ -59,6 +59,3 @@ class YAMLTransformer(PathValueTransformer):
             return
 
 
-class YAMLTransformerUtility(YAMLTransformer):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)

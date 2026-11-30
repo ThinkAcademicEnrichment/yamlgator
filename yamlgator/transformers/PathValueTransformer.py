@@ -10,12 +10,13 @@ class PathValueTransformerException(Exception):
 
 class PathValueTransformer(ValueTransformer):
     root_dir = None
-    ext = None
+    exts = None
     _syntax_parser = SyntaxParser()
     _syntax_position = "value"
     _ref_type = FileEmbed
 
     def __init__(self, odict_or_tree):
+        if self.exts is None: self.exts = tuple()
         super(PathValueTransformer,self).__init__(odict_or_tree)
 
     def select(self, stream, selector):
@@ -50,12 +51,20 @@ class PathValueTransformer(ValueTransformer):
         if DEBUG.PathValueTransformer:
             ic(_path)
             ic(_selector)
-            ic(self.ext)
+            ic(self.exts)
 
-        if _ext != self.ext:
+        if _ext and _ext not in self.exts:
             if DEBUG.PathValueTransformer:
-                _msg = f'wrong ext {_ext}, not {self.ext}'
+                _msg = f'wrong ext {_ext}, not in {self.exts}'
                 ic(_msg)
+            return None
+        # treat no extension as plaintext
+        elif _ext is None and self.exts != PLAINTEXT_EXTENSIONS:
+            if DEBUG.PathValueTransformer:
+                _msg = f'no file extension but {self.exts} required'
+                ic(_msg)
+            return None
+
             return None
 
         # we handle absolute paths in yaml selectors
