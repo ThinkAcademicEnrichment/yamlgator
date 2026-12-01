@@ -10,7 +10,7 @@ class TestTransformer(unittest.TestCase):
 
     def _set_ygtr_version(self, input_tree,output_tree):
         _yamgator_version = input_tree.odict.get('_yamlgator')
-        output_tree.odict = {**{'_yamlgator':_yamgator_version},**output_tree.odict}
+        output_tree.odict = OrderedDict({**{'_yamlgator':_yamgator_version},**output_tree.odict})
 
     @debug_on(Exception)
     def test_basic(self):
@@ -140,8 +140,8 @@ class TestTransformer(unittest.TestCase):
         _tests_yaml = self.transformer_test_docs.joinpath('context.yaml')
         with _tests_yaml.open('r') as f:
             _tests_tree = YAMLator.load(f)
+
         for _test_name in _tests_tree.keys():
-            # print(f"\n{_test_name}")
             _test_tree = _tests_tree.get(_test_name)
             _skip = _test_tree.uget('skip', 'n')
             if not _skip == 'y':
@@ -161,6 +161,28 @@ class TestTransformer(unittest.TestCase):
                 print(f"Skipping context:{-_test_name}")
 
             self._is_confluent(_test_tree.get('input/').copy(), _output_tree)
+
+    @debug_on(Exception)
+    def test_iso_context(self):
+        _tests_yaml = self.transformer_test_docs.joinpath('iso-context.yaml')
+        with _tests_yaml.open('r') as f:
+            _tests_tree = YAMLator.load(f)
+
+        for _test_name in _tests_tree.keys():
+            _test_tree = _tests_tree.get(_test_name)
+            _skip = _test_tree.uget('skip', 'n')
+            if _skip == 'y':
+                print(f"Skipping context:{-_test_name}")
+                continue
+            _context_tree = _tests_tree.get('context/').copy()
+            _input_tree = _test_tree.get('input/').copy()
+            _output_tree = _test_tree.get('output/').copy()
+            _input_tree.validate()
+            _input_tree.transform(context_tree=_context_tree)
+            self.assertEqual(_input_tree.odict,_output_tree.odict)
+            self._is_confluent(_test_tree.get('input/').copy(), _output_tree, _context_tree)
+
+
 
     @debug_on(Exception)
     def test_import(self):
@@ -221,7 +243,7 @@ class TestTransformer(unittest.TestCase):
                 print(f"\n\t{_permuted_transforms} : {_result}")
         return _test_results
 
-    def _is_confluent(self,initial_yt,expected_tree):
+    def _is_confluent(self,initial_yt,expected_tree,context_tree=None):
         """
         Tests that YAMLator.transform() is confluent, i.e., the final result
         is independent of the order of transformer utilities.
@@ -229,21 +251,21 @@ class TestTransformer(unittest.TestCase):
 
         # 2. Establish the canonical result with default order
         canonical_yt = initial_yt.copy()
-        canonical_yt.transform()
+        canonical_yt.transform(context_tree=context_tree)
         self.assertEqual(canonical_yt, expected_tree)
 
         # 3. Test with a reversed order of transformers
         reversed_yt = initial_yt.copy()
         default_methods = list(DEFAULT_UTILITIES.keys())
         default_methods.reverse()
-        reversed_yt.transform(methods=default_methods)
+        reversed_yt.transform(methods=default_methods,context_tree=context_tree)
         self.assertEqual(reversed_yt, expected_tree)
 
         # 4. Test with a shuffled order of transformers
         shuffled_yt = initial_yt.copy()
         shuffled_methods = list(DEFAULT_UTILITIES.keys())
         random.shuffle(shuffled_methods)
-        shuffled_yt.transform(methods=shuffled_methods)
+        shuffled_yt.transform(methods=shuffled_methods,context_tree=context_tree)
         self.assertEqual(shuffled_yt, expected_tree)
 
     @debug_on(Exception)

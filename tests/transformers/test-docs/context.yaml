@@ -49,7 +49,7 @@ complex-context:
     x-arch: amd64
     xtoo-build-data:
       amd64:
-        kernel-arch: x86_64
+        arch-kernel: x86_64
         # generic amd64 xtaget
         generic:
           chost: x86_64-pc-linux-gnu
@@ -68,6 +68,10 @@ complex-context:
       deeper:
         amd64:
           arch-kernel: WRONG_GLOBAL_MATCH
+          zen:
+            chost: WRONG_GLOBAL_MATCH
+            cflags: WRONG_GLOBAL_MATCH
+
 
     zen:
       data:
@@ -76,11 +80,13 @@ complex-context:
 
     x-specialization: zen 
     kernel-arch-linux:
-      ))))x-arch//kernel-arch[xtoo-build-data]
+      ))))x-arch//arch-kernel[xtoo-build-data]
     target:
       ))))x-arch//))x-specialization//chost[xtoo-build-data]
     cflags:
       ))))x-arch//))x-specialization//cflags[xtoo-build-data]
+    wrong-cflags:
+      ))))x-arch//))x-specialization//cflags
 
   output:
     zen:
@@ -90,6 +96,7 @@ complex-context:
     kernel-arch-linux: x86_64
     target: x86_64-pc-linux-gnu
     cflags: -march=znver1 -O2 -pipe
+    wrong-cflags: WRONG_GLOBAL_MATCH
 
 complex-context-2:
   transformer:
@@ -140,11 +147,13 @@ complex-context-3:
           CFLAGS="))))x-arch//zen/cflags[xtoo-build-data]"
 
     kernel-arch-linux:
-      ))))x-arch//kernel-arch[xtoo-build-data]
+      ))))x-arch//arch-kernel[xtoo-build-data]
     target:
       ))))x-arch//))x-specialization//chost[xtoo-build-data]
     cflags:
       ))))x-arch//))x-specialization//cflags[xtoo-build-data]
+    unused-data:
+      ))))x-subarch//[xtoo-build-data]
 
   output:
     zen:
@@ -154,3 +163,6 @@ complex-context-3:
     kernel-arch-linux: x86_64
     target: x86_64-pc-linux-gnu
     cflags: -march=znver1 -O2 -pipe
+    unused-data:
+      ))))x-subarch//[xtoo-build-data]
+
