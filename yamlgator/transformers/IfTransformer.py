@@ -15,27 +15,42 @@ class _DEBUG:
     extract=False
 
 class IfBase:
-    def _resolve_cond_ref(self, target: str, context: str | None) -> Any:
-        path = target.strip("/")
-        keychain = f"{context.strip('/')}/{path}/" if context else f"{path}/"
-        try:
-            return self.get(keychain)
-        except KeyError:
-            return False  # or raise, depending on your desired missing-key semantics
+    def _resolve_tree(self, context_tree: Tree | None = None) -> Tree:
+        if context_tree is not None:
+            return context_tree
+        ctx = getattr(self, "context", None)
+        return ctx if ctx is not None else self
 
-    def _resolve_branch(self, branch: str | None) -> Any:
+    def _resolve_cond_ref(
+        self,
+        target: str,
+        key_context: str | None = None,
+        context_tree: Tree | None = None,
+    ) -> Any:
+        path = target.strip("/")
+        keychain = f"{key_context.strip('/')}/{path}/" if key_context else f"{path}/"
+        tree = self._resolve_tree(context_tree)
+        try:
+            return tree.get(keychain)
+        except KeyError:
+            raise IfTransformerException
+
+    def _resolve_branch(
+        self,
+        branch: str | None,
+        context_tree: Tree | None = None,
+    ) -> Any:
         if not branch:
             return ""
         # Quoted string literal -> strip quotes and return as-is
         if len(branch) >= 2 and branch[0] == branch[-1] and branch[0] in ("'", '"'):
             return branch[1:-1]
-        # Unquoted -> try keychain lookup, fall back to literal (e.g. :DEBUG :INFO)
+        # Unquoted -> try keychain lookup in context tree, fall back to literal (e.g. :DEBUG :INFO)
+        tree = self._resolve_tree(context_tree)
         try:
-            return self.get(f"{branch.strip('/')}/")
+            return tree.get(f"{branch.strip('/')}/")
         except KeyError:
             return branch
-
-
 
 # TODO: using self.context needs tests
 class IfTransformer(ValueTransformer,IfBase):
@@ -72,7 +87,7 @@ class IfTransformer(ValueTransformer,IfBase):
 
     def _transform(self, parameters, keychain):
         cond_ast, true_branch, false_branch = parameters
-        chosen = true_branch if eval_condition(cond_ast, self._resolve_cond_ref) else false_branch
+        chosen = true_branch if eval_condition(cond_ast, self._resolve_cond_ref, self.context) else false_branch
         _branch = self._resolve_branch(chosen) 
         if DEBUG.IfTransformer:
             ic()
@@ -194,7 +209,7 @@ class IfKeyTransformer(KeyTransformer,IfBase):
                 ic(_false_branch)
 
             try:
-                _test_result = eval_condition(_cond_ast, self._resolve_cond_ref)
+                _test_result = eval_condition(_cond_ast, self._resolve_cond_ref, self.context)
             except Exception as e:
                 if DEBUG.IfKeyTransformer:
                     _msg = f'{_m.raw} failed. Returning None'
