@@ -30,7 +30,7 @@ class ForKeyTransformer(KeyTransformer):
         if DEBUG.ForTransformer:
             ic()
             ic(odict_or_tree)
-            ic(context_tree)
+            ic(context_tree.print()) if context_tree else None
 
     def _extract(self, token):
         expr = self._syntax_parser.parse_token(str(token), "key", ForKey)
@@ -55,7 +55,10 @@ class ForKeyTransformer(KeyTransformer):
             ic(parameters)
             ic(keychain)
         _loop_var,_list_var,_has_trailing_slash = parameters
-        _loop_vals = self.get([_list_var,''])
+        if self.context is not None:
+            _loop_vals = self.context.get([_list_var,''])
+        else:
+            _loop_vals = self.get([_list_var,''])
         if not isinstance(_loop_vals,list): _loop_vals = [] 
         return _loop_var,_loop_vals,_has_trailing_slash
 
