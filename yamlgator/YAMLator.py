@@ -198,7 +198,7 @@ class YAMLator(YAMLatorObjectDB, Tree):
                 tree). Defaults to None.
             allow_tree_subs (bool, optional): A boolean flag passed to the
                 transformers to enable or disable a specific substitution
-                feature. Defaults to False.
+                feature. Defaults to True.
 
         Returns:
             None: The method modifies the YAMLator instance in-place.
