@@ -102,4 +102,21 @@ test-5:
       uu:
         vv: VV
         ww: VV
+  test-7:
+    input:
+      _yamlgator: "1.0"
+      ))+dummy-import:
+        a: A 
+        b: B 
+        c: 
+        d: D 
+        e: E 
+    output:
+      _yamlgator: "1.0"
+      a: A 
+      b: B 
+      c: 
+       d: D 
+       e: E 
+
 

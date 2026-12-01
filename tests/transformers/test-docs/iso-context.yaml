@@ -1,0 +1,29 @@
+test-1:
+  context:
+    a: A 
+    b: B 
+    c:
+      - alpha
+      - beta
+      - gamma
+  input:
+    _yamlgator: "1.0"
+    a: AA
+    b: BB
+    c: ))a 
+    d: ))b 
+    ))${x in c}/:
+      e: | 
+        ))x is a greek letter
+
+  output:
+    _yamlgator: "1.0"
+    a: AA
+    b: BB
+    c: A
+    d: B
+    e: |
+      alpha is a greek letter
+      beta is a greek letter
+      gamma is a greek letter
+

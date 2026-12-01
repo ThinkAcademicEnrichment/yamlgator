@@ -73,3 +73,32 @@ all-test:
         key-y:
           Y
 
+context-test:
+  input:
+    _yamlgator: "1.0"
+    a:
+      b: B 
+      c: C 
+    d:
+      e:
+        b: BB 
+        c: CC 
+    ))b[a]:
+      This is a context key
+    ))b:
+      This is not a context key
+  output:
+    _yamlgator: "1.0"
+    a:
+      b: B 
+      c: C 
+    d:
+      e:
+        b: BB 
+        c: CC 
+
+    B:
+      This is a context key
+    BB:
+      This is not a context key
+    

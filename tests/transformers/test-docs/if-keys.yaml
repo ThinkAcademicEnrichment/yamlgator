@@ -256,6 +256,48 @@ test-10:
     correct:
       1
 
+test-11:
+  input:
+    _yamlgator: "1.0"
+    data:
+      a-string:
+        hello
+      b-string:
+        ohello
+    more-data:
+      a-string:
+        hello
+      b-string:
+        hello
+    ))?{data/a-string[:-1] == data/b-string[1:-1]}/:
+      yes:
+        correct: 1
+      no:
+        incorrect: 0
+    ))?{a-string[more-data] != b-string[more-data]}/:
+      yes:
+        correct: 1
+      no:
+        incorrect: 0
+    ))?{data/b-string[0] == 'o'}:
+      sub-data-correct: 1
+
+  output:
+    _yamlgator: "1.0"
+    data:
+      a-string:
+        hello
+      b-string:
+        ohello
+    more-data:
+      a-string:
+        hello
+      b-string:
+        hello
+    correct: 1
+    incorrect: 0
+    sub-data-correct: 1
+
 # Exposes missing '/?' on IfKeyTransformer.match_regex and quoted '}' in condition
 if-key-quoted-brace:
   input:
@@ -267,16 +309,21 @@ if-key-quoted-brace:
   output:
     brace: "}"
     matched: true
-#test-10:
-#  input:
-#    project-type: host
-#    this fails
-#    parent-repo:
-#      ))?{project-type == 'host'}/:
-#        host-type:
-#          host-parent-repo
-#        non-host-type:
-#          non-host-parent-repo
+
+# this fails
+# test-11:
+#   input:
+#     project-type: host
+#     parent-repo:
+#       ))?{project-type == 'host'}/:
+#         host-type:
+#           host-parent-repo
+#         non-host-type:
+#           non-host-parent-repo
+#   output:
+#     project-type: host 
+#     parent-repo:
+#       host-parent-repo
 # instead do this:
 #    parent-repo:
 #      ))?{project-type == 'host' :host-project-repo :parent-project-repo}
