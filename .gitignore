@@ -53,3 +53,4 @@ tmp*.yaml
 tests/YAMLator/tmp
 old
 dist
+dev_notes
