@@ -87,7 +87,10 @@ class IfTransformer(ValueTransformer,IfBase):
 
     def _transform(self, parameters, keychain):
         cond_ast, true_branch, false_branch = parameters
-        chosen = true_branch if eval_condition(cond_ast, self._resolve_cond_ref, self.context) else false_branch
+        try:
+            chosen = true_branch if eval_condition(cond_ast, self._resolve_cond_ref, self.context) else false_branch
+        except IfTransformerException:
+            return None
         _branch = self._resolve_branch(chosen) 
         if DEBUG.IfTransformer:
             ic()
