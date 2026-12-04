@@ -13,3 +13,9 @@ date-bang:
 
 
 
+    _bang1: ))!short_uuid()
+    data1: hello
+    bang1_unevaled: ))_bang1-))data1
+    bang1_evaled: ))bang1_unevaled
+    fake-bang: ))!not_implemented()
+    fake-band-unsubbed: ))fake-bang

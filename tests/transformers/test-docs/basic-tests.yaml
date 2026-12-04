@@ -957,6 +957,18 @@ nested-keys:
       - raspi2
       - raspi
 
+trailing-slash:
+  transformer:
+    - ValueTransformer
+    - ValueTransformer
+  input:
+    _yamlgator: "1.0"
+    project-name: MyProject 
+    _x-sys-root: /mnt/))project-name
+    x-sys-root-probe: ))_x-sys-root/-probe
+  output:
+    _x-sys-root: /mnt/))project-name
+    x-sys-root-probe: /mnt/MyProject-probe
 
 #forward-slash:
 #  transformer:
