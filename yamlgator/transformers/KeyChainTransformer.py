@@ -39,7 +39,6 @@ class KeyChainTransformer(Transformer):
                 _msg = f'NOT EVALUATING {keychain}'
                 ic(_msg)
             return True
-
         return False
 
     def _match(self, line):
@@ -60,7 +59,7 @@ class KeyChainTransformer(Transformer):
             _groups=(expr.stringify,expr.braced,expr.target,expr.index,expr.trailing_slash),
         )
 
-        if DEBUG.AtTransformer:
+        if DEBUG.KeyChainTransformer:
             ic(token)
             ic(expr)
             ic(_m.groups())
@@ -73,9 +72,17 @@ class KeyChainTransformer(Transformer):
         _is_stringified, _is_braced, _keychain_param, _data_index, _has_trailing_slash = parameters
 
         _local_context = self if not self.context else self.context
-
+        
         _slice = None
         _local_context_keychain = None
+
+
+        # we subbing from a static unevalued key? Then it's ok to sub in unevaluated bangs
+        _is_static_target = _keychain_param.strip('/').split('/')[-1][0] == '_'
+        if DEBUG.KeyChainTransformer:
+            ic(_keychain_param)
+            ic(_is_static_target)
+            ic(_has_trailing_slash)
 
         if _data_index is not None:
             if isinstance(_data_index,SliceSpec):
@@ -122,13 +129,11 @@ class KeyChainTransformer(Transformer):
 
         elif isinstance(_substitution_value, Tree):
             # this is too ensure trees are substituted with ))# syntax are subbed as single line strings so bangs can use them are inputs
-            
             if _is_stringified:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
                 _substitution_value = repr(_substitution_value.dump())
-
             if DEBUG.KeyChainTransformer:
                 _msg = 'found a tree substitution'
                 ic(_msg)
@@ -138,20 +143,29 @@ class KeyChainTransformer(Transformer):
                     _msg = "disallowing tree sub"
                     ic(_msg)
                 _substitution_value = None
-
         elif isinstance(_substitution_value, list):
             if _is_stringified:
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
                 _substitution_value = repr(yaml.dump(_substitution_value))
-
-        elif isinstance(_substitution_value, str):
-            if _is_stringified:
+        elif isinstance(_substitution_value,str):
+            if not '))' in _substitution_value:
+                if _is_stringified:
+                    if DEBUG.KeyChainTransformer:
+                        _msg = 'Found a string op #'
+                        ic(_msg)
+                    _substitution_value = repr(_substitution_value)
+            elif _substitution_value.startswith('))!') and not _is_static_target:
                 if DEBUG.KeyChainTransformer:
-                    _msg = 'Found a string op #'
+                    _msg = f'Found unevaled bang'
                     ic(_msg)
-                _substitution_value = repr(_substitution_value)
+                _substitution_value = None
+            elif _has_trailing_slash and not _substitution_value.endswith('/'):
+                if DEBUG.KeyChainTransformer:
+                    _msg = f'Replacing trailing slash'
+                    ic(_msg)
+                _substitution_value = _substitution_value + '/'
 
         if _slice is not None:
             if DEBUG.KeyChainTransformer:
