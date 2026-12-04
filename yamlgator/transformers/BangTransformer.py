@@ -34,7 +34,6 @@ class BangTransformer(ValueTransformer):
         )
 
     def _transform(self, parameters, keychain):
-        ic()
         _method_call, = parameters
         if DEBUG.BangTransformer:
             ic(_method_call)
