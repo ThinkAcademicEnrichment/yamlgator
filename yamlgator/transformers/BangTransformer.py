@@ -34,6 +34,7 @@ class BangTransformer(ValueTransformer):
         )
 
     def _transform(self, parameters, keychain):
+        ic()
         _method_call, = parameters
         if DEBUG.BangTransformer:
             ic(_method_call)
@@ -61,31 +62,25 @@ class BangTransformer(ValueTransformer):
         # getattr(self,_mp.method_name).__call__(*_mp.arguments,**dict(zip(_mp.keywords,_mp.keyword_values)))
 
         _computed_value = None
+        if DEBUG.BangTransformer:
+            ic(self.driver_source)
+
         if self.driver_source:
             try:
                 _computed_value = eval(f'self.driver_source.{_method_call}')
+            except AttributeError as e:
                 if DEBUG.BangTransformer:
-                    # _msg = f'computed {_method_call} as {_computed_value}'
-                    _msg = f'method call success'
-                    ic(_msg)
-                    ic(self.driver_source)
-            except AttributeError:
-                if DEBUG.BangTransformer:
-                    _msg = f"{_method_call} not found (or the method threw AttributeError)!"
-                    ic(_msg)
-                    ic(self.driver_source)
-                    ic(dir(self.driver_source))
+                    ic(e)
                 _computed_value = None
             except Exception as e:
                 if DEBUG.BangTransformer:
-                    _msg = f"{_method_call} failed with {e}!"
-                    ic(_msg)
-                    ic(self.driver_source)
+                    ic(e)
                 _computed_value = None
-
-
         else:
             raise BangTransformerException(f"no driver source configured for {_method_call}")
+
+        if DEBUG.BangTransformer:
+            ic(_computed_value)
 
         return _computed_value
 
