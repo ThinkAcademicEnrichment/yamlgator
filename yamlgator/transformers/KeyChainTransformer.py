@@ -21,8 +21,8 @@ class KeyChainTransformer(Transformer):
         self.allow_tree_subs = allow_tree_subs
 
     def _do_not_evaluate(self, value, keychain):
-        # do not evaluate inside unevaluated conditionals
-        if keychain and keychain[-1].startswith('_'):
+        # do not evaluate under hidden keys
+        if keychain and any(map(lambda x:x.startswith('_'),keychain)):
             if DEBUG.KeyChainTransformer:
                 _msg = f'NOT EVALUATING {keychain}'
                 ic(_msg)
