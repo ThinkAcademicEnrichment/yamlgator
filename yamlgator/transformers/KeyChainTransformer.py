@@ -167,7 +167,7 @@ class KeyChainTransformer(Transformer):
                     ic(_msg)
                 _substitution_value = _substitution_value + '/'
 
-        if _slice is not None:
+        if _substitution_value is not None and _slice is not None:
             if DEBUG.KeyChainTransformer:
                 _msg = f'found a slice '
                 ic(_msg)
