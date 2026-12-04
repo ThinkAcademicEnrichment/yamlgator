@@ -6,12 +6,6 @@ from .KeyChainTransformer import *
 
 from . import DEBUG
 
-class _DEBUG:
-    IGNORE_IFKEYS = False
-
-if DEBUG.ValueTransformer:
-    _DEBUG.IGNORE_IFKEYS = True
-
 class ValueTransformerException(Exception):
     pass
 

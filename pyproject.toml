@@ -1,6 +1,6 @@
 [project]
 name = "yamlgator"
-version = "1.0.3"
+version = "1.0.4"
 description = "A YAML preprocessor, macro engine, and templating language for dynamic configurations."
 authors = [{ name = "Jeff", email = "jeff@thinkae.org" }]
 license = "MPL-2.0"
