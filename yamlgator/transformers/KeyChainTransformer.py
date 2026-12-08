@@ -6,6 +6,8 @@ from .Transformer import *
 
 from . import DEBUG
 from ..lang.syntax import SyntaxParser,ValueRef,ParsedMatch
+from collections.abc import Mapping
+
 
 class _DEBUG:
     syntax_parser = True
@@ -25,6 +27,15 @@ class KeyChainTransformer(Transformer):
             return "))" in val
         if isinstance(val, list):
             return any(self._has_unevaluated_directive(item) for item in val)
+        if isinstance(val, Tree):
+            val = val.odict
+        if isinstance(val, Mapping):
+            for k, v in val.items():
+                # Skip hidden macro keys (their '))' directives are intentionally deferred)
+                if isinstance(k, str) and k.startswith("_"):
+                    continue
+                if self._has_unevaluated_directive(k) or self._has_unevaluated_directive(v):
+                    return True
         return False
 
     def _do_not_evaluate(self, value, keychain):
@@ -128,23 +139,15 @@ class KeyChainTransformer(Transformer):
         if DEBUG.KeyChainTransformer:
             ic(_substitution_value)
 
-        if isinstance(_substitution_value, OrderedDict):
-            _substitution_value = str(Tree(_substitution_value))
-            if DEBUG.KeyChainTransformer:
-                _msg = 'found an ordereddict substitution'
-                ic(_msg)
-
-        elif isinstance(_substitution_value, Tree):
+        if isinstance(_substitution_value, Tree):
             # this is too ensure trees are substituted with ))# syntax are subbed as single line strings so bangs can use them are inputs
-            if _is_stringified:
+            if self._has_unevaluated_directive(_substitution_value):
+                _substitution_value = None
+            elif _is_stringified :
                 if DEBUG.KeyChainTransformer:
                     _msg = 'Found a string op #'
                     ic(_msg)
                 _substitution_value = repr(_substitution_value.dump())
-            if DEBUG.KeyChainTransformer:
-                _msg = 'found a tree substitution'
-                ic(_msg)
-                ic(self.allow_tree_subs)
             if not self.allow_tree_subs:
                 if DEBUG.KeyChainTransformer:
                     _msg = "disallowing tree sub"
@@ -164,6 +167,7 @@ class KeyChainTransformer(Transformer):
                     _msg = f'Replacing trailing slash'
                     ic(_msg)
                 _substitution_value = _substitution_value + '/'
+
         if _substitution_value is not None and _slice is not None:
             if DEBUG.KeyChainTransformer:
                 _msg = f'found a slice '
