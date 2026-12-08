@@ -20,9 +20,16 @@ class KeyChainTransformer(Transformer):
         self.context = context_tree
         self.allow_tree_subs = allow_tree_subs
 
+    def _has_unevaluated_directive(self, val) -> bool:
+        if isinstance(val, str):
+            return "))" in val
+        if isinstance(val, list):
+            return any(self._has_unevaluated_directive(item) for item in val)
+        return False
+
     def _do_not_evaluate(self, value, keychain):
-        # do not evaluate inside unevaluated conditionals
-        if keychain and keychain[-1].startswith('_'):
+        # do not evaluate under hidden keys
+        if keychain and any(map(lambda x:x.startswith('_'),keychain)):
             if DEBUG.KeyChainTransformer:
                 _msg = f'NOT EVALUATING {keychain}'
                 ic(_msg)
@@ -150,24 +157,14 @@ class KeyChainTransformer(Transformer):
                     ic(_msg)
                 _substitution_value = repr(yaml.dump(_substitution_value))
         elif isinstance(_substitution_value,str):
-            if not '))' in _substitution_value:
-                if _is_stringified:
-                    if DEBUG.KeyChainTransformer:
-                        _msg = 'Found a string op #'
-                        ic(_msg)
-                    _substitution_value = repr(_substitution_value)
-            elif _substitution_value.startswith('))!') and not _is_static_target:
-                if DEBUG.KeyChainTransformer:
-                    _msg = f'Found unevaled bang'
-                    ic(_msg)
+            if self._has_unevaluated_directive(_substitution_value) and not _is_static_target:
                 _substitution_value = None
-            elif _has_trailing_slash and not _substitution_value.endswith('/'):
+            elif _has_trailing_slash and not _substitution_value.endswith('/') and _is_static_target:
                 if DEBUG.KeyChainTransformer:
                     _msg = f'Replacing trailing slash'
                     ic(_msg)
                 _substitution_value = _substitution_value + '/'
-
-        if _slice is not None:
+        if _substitution_value is not None and _slice is not None:
             if DEBUG.KeyChainTransformer:
                 _msg = f'found a slice '
                 ic(_msg)

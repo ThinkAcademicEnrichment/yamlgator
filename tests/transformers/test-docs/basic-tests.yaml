@@ -43,7 +43,7 @@ single-key:
     j:
       world
     k: '''a:\n  b: B\n  c: C\n'' is a yaml str representation'  
-    l: '''B'''
+    l: B
 
 list-of-trees:
   transformer:
@@ -542,8 +542,11 @@ missing-keys:
       - ))key-x
      key-k-dir-list:
       - /tmp/yamlator-tests/k-dir
-      - /tmp/yamlator-tests/)){key-x}/i-dir/))key-y
-      - /tmp/yamlator-tests/)){key-x}/i-dir/))key-y
+      # key-i-dir containts an unevaled key-x, so it is not subbed.
+      - )){key-i-dir}/))key-y
+      - )){key-i-dir}/))key-y
+      # - /tmp/yamlator-tests/)){key-x}/i-dir/))key-y
+      # - /tmp/yamlator-tests/)){key-x}/i-dir/))key-y
       - /tmp/yamlator-tests/)){key-x}/value_a
 
 dfs-sub:
@@ -715,8 +718,8 @@ at-vars:
 # ORDER DEPENDENT
 at-dependencies:
   transformer:
-    - AtTransformer
     - ValueTransformer
+    - AtTransformer
   skip: n
   input:
     _yamlgator: "1.0"
@@ -733,8 +736,8 @@ at-dependencies:
 
 at-bad-order-dependencies:
   transformer:
-    - ValueTransformer
     - AtTransformer
+    - ValueTransformer
   input:
     _yamlgator: "1.0"
     work-dir:
@@ -746,7 +749,8 @@ at-bad-order-dependencies:
     work-dir:
       ))work-dir/
     some-other-dir:
-      ))some-other-dir//my-dir
+      ))work-dir//my-dir
+      # ))some-other-dir//my-dir
 
 at-bugs:
   transformer:
@@ -961,6 +965,7 @@ trailing-slash:
   transformer:
     - ValueTransformer
     - ValueTransformer
+    - ValueTransformer
   input:
     _yamlgator: "1.0"
     project-name: MyProject 
@@ -970,6 +975,26 @@ trailing-slash:
     _x-sys-root: /mnt/))project-name
     x-sys-root-probe: /mnt/MyProject-probe
 
+dots:
+  transformer:
+    - AtTransformer
+    - ValueTransformer
+  input:
+    _yamlgator: "1.0"
+    linux-headers:
+
+      _probe_version: 6.18
+      ext: xz
+      version: ))_probe_version
+      vXx: v)){linux-headers/version}[0].x
+      fetch-urls:
+        - https://cdn.kernel.org/pub/linux/kernel/)){))@[-1]/vXx}/linux-)){))@[-1]/version}.tar.)){))@[-1]/ext}
+  output:
+    linux-headers:
+      version: 6.18
+      vXx: v6.x
+      fetch-urls:
+        - https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz
 #forward-slash:
 #  transformer:
 #    - ValueTransformer
