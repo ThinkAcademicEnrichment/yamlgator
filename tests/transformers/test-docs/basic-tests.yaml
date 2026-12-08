@@ -11,6 +11,7 @@ single-key:
       ))a/
     e:
       )){a/}
+    # NOTE: putting a tree in a line of text automatically stringifies it without a # operator 
     f:
       )){a} is an inline tree
     g:
@@ -25,6 +26,12 @@ single-key:
       ))#a is a yaml str representation
     l:
       ))#a/b
+    m:
+      x:
+        y: ))x
+        z: C 
+    n: 
+      ))#x should not be serialized
 
   output:
     d:
@@ -34,6 +41,10 @@ single-key:
       b: B
       c: C
     f: "a:\n  b: B\n  c: C\n is an inline tree"
+    # f:
+    #   a:
+    #     b: B 
+    #     c: C 
     g:
       a:
         b: B
@@ -44,6 +55,7 @@ single-key:
       world
     k: '''a:\n  b: B\n  c: C\n'' is a yaml str representation'  
     l: B
+    n: ))#x should not be serialized
 
 list-of-trees:
   transformer:
@@ -738,6 +750,7 @@ at-bad-order-dependencies:
   transformer:
     - AtTransformer
     - ValueTransformer
+  skip: n
   input:
     _yamlgator: "1.0"
     work-dir:
@@ -841,6 +854,23 @@ at-bugs:
         gcc-config 1
         ego profile mix-in -stage1
 
+dynamic-capture:
+  transformer:
+    - AtTransformer
+    - ValueTransformer
+    - AtTransformer
+  skip: n
+  input:
+    _yamlgator: "1.1"
+    key-a: ))@
+    key-b: ))key-a
+    _key-c: ))@
+    key-d: ))_key-c
+  output:
+    key-a: key-a
+    key-b: key-a
+    _key-c: ))@
+    key-d: key-d
 
 path-strings:
   transformer:
@@ -880,7 +910,6 @@ secret-keys:
   transformer:
     - ValueTransformer
     - AtTransformer
-
   skip: n
   input:
     _yamlgator: "1.0"
@@ -895,6 +924,7 @@ secret-keys:
 plaintext:
   transformer:
     - PlainTextTransformer
+  skip: n
   input:
     _yamlgator: "1.0"
     a: ./../../YAMLator/plaintext#
@@ -911,6 +941,7 @@ nested-keys:
     - ValueTransformer
     - ValueTransformer
     - ValueTransformer
+  skip: n
   input:
     _yamlgator: "1.0"
     a:
@@ -966,6 +997,7 @@ trailing-slash:
     - ValueTransformer
     - ValueTransformer
     - ValueTransformer
+  skip: n
   input:
     _yamlgator: "1.0"
     project-name: MyProject 
@@ -979,6 +1011,7 @@ dots:
   transformer:
     - AtTransformer
     - ValueTransformer
+  skip: n
   input:
     _yamlgator: "1.0"
     linux-headers:
