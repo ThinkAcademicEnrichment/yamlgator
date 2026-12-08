@@ -158,28 +158,12 @@ class KeyChainTransformer(Transformer):
                 _substitution_value = repr(yaml.dump(_substitution_value))
         elif isinstance(_substitution_value,str):
             if self._has_unevaluated_directive(_substitution_value) and not _is_static_target:
-                _msg = f"skipping {_substitution_value}"
-                ic(_msg)
                 _substitution_value = None
-                # return _substitution_value
-
-            # if _is_stringified:
-            #     if DEBUG.KeyChainTransformer:
-            #         _msg = 'Found a string op #'
-            #         ic(_msg)
-            #     _substitution_value = repr(_substitution_value)
-            # elif _substitution_value.startswith('))!') and not _is_static_target:
-            #     if DEBUG.KeyChainTransformer:
-            #         _msg = f'Found unevaled bang'
-            #         ic(_msg)
-            #     _substitution_value = None
             elif _has_trailing_slash and not _substitution_value.endswith('/') and _is_static_target:
                 if DEBUG.KeyChainTransformer:
                     _msg = f'Replacing trailing slash'
                     ic(_msg)
                 _substitution_value = _substitution_value + '/'
-            # elif not '))' in _substitution_value:
-
         if _substitution_value is not None and _slice is not None:
             if DEBUG.KeyChainTransformer:
                 _msg = f'found a slice '

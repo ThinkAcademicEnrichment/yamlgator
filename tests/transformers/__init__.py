@@ -37,7 +37,7 @@ class TestTransformer(unittest.TestCase):
                 for _transformer_class_name in _transformer_class_names:
                     _transformer_class = globals().get(_transformer_class_name)
                     _transformer_class(_input_tree).evaluate()
-                self.assertEqual(_input_tree, _output_tree)
+                self.assertEqual(_input_tree.odict, _output_tree.odict)
             else:
                 print(f'skipping basic-tests:{_test_name}')
 
