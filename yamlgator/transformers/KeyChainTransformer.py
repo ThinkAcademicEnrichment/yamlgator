@@ -94,13 +94,14 @@ class KeyChainTransformer(Transformer):
         _slice = None
         _local_context_keychain = None
 
-
-        # we subbing from a static unevalued key? Then it's ok to sub in unevaluated bangs
+        # we subbing from a static unevalued key? Then it's ok to sub in unevaluated refs and  bangs
         _is_static_target = _keychain_param.strip('/').split('/')[-1][0] == '_'
         if DEBUG.KeyChainTransformer:
+            ic(_is_stringified)
+            ic(_is_braced)
             ic(_keychain_param)
-            ic(_is_static_target)
             ic(_has_trailing_slash)
+            ic(_is_static_target)
 
         if _data_index is not None:
             if isinstance(_data_index,SliceSpec):
