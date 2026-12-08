@@ -4,18 +4,50 @@ date-bang:
     long-id: ))!uuid()
     token: ))!token_hex(16)
     now: ))!date('%Y-%m-%dT%H:%M:%S.%f')
-    a-key: xxx-xxx
-    substring-to-replace: 'x-x'
-    replacement-substring: y_y
-    # Notice the two forms of escaping the '-' character, similar to '/' escaping
-    # string arguments to ))! functions must be quoted
-    replace-))substring-to-replace/-with-)){replacement-substring}-in-))a-key: ))!replace('))a-key','))substring-to-replace','))replacement-substring')
-
-
-
     _bang1: ))!short_uuid()
     data1: hello
     bang1_unevaled: ))_bang1-))data1
     bang1_evaled: ))bang1_unevaled
     fake-bang: ))!not_implemented()
     fake-band-unsubbed: ))fake-bang
+
+replacement:
+  input:
+    a-key: xxx-xxx
+    substring-to-replace: 'x-x'
+    replacement-substring: y_y
+    # Notice the two forms of escaping the '-' character, similar to '/' escaping
+    # string arguments to ))! functions must be quoted
+    replace-))substring-to-replace/-with-)){replacement-substring}-in-))a-key: ))!replace('))a-key','))substring-to-replace','))replacement-substring')
+  output:
+    a-key: xxx-xxx
+    substring-to-replace: 'x-x'
+    replacement-substring: y_y
+    replace-x-x-with-y_y-in-xxx-xxx: xxy_yxx
+
+
+dots:
+  input:
+    _yamlgator: "1.0"
+    linux-headers:
+
+      _probe_version: ))!get_version() 
+      version: ))_probe_version
+      # gentoo-version: ))_probe_version
+      # you cannot slice a static key
+      # version: )){))@[-1]/_probe_version}[:-2].0
+      ext: xz
+      small-version: )){))@[-1]/version}[:-2]0
+      vXx: v)){linux-headers/version}[0].x
+      fetch-urls:
+        - https://cdn.kernel.org/pub/linux/kernel/)){))@[-1]/vXx}/linux-)){))@[-1]/version}.tar.)){))@[-1]/ext}
+  output:
+    _yamlgator: "1.0"
+    linux-headers:
+      _probe_version: ))!get_version() 
+      version: 6.18
+      ext: xz
+      small-version: 6.0 
+      vXx: v6.x
+      fetch-urls:
+        - https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz

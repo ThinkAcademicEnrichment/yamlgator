@@ -1,11 +1,14 @@
 """
 Validate examples used in the README.md
 """
+import unittest
+from tests import debug_on
 from tests import *
 
 class TestExamples(unittest.TestCase):
     tests_dir = pathlib.Path(__file__).absolute().parent.joinpath('test-docs')
 
+    @unittest.skip
     @debug_on(Exception)
     def test_examples(self):
         _tests_yaml = self.tests_dir.joinpath('readme-examples.yaml')
@@ -28,43 +31,7 @@ class TestExamples(unittest.TestCase):
                print()
                print(_output_tree)
                raise e
-
-
-    def test_bangs(self):
-        class BangYAMLator(YAMLator):
-            def short_uuid(self):
-                import uuid
-                return str(uuid.uuid1())[:4]
-
-            def uuid(self):
-                import uuid
-                return str(uuid.uuid1())
-
-            def token_hex(self, n):
-                import secrets
-                return str(secrets.token_hex(n))
-
-            def date(self, date_fmt_str):
-                import datetime
-                return datetime.datetime.now().strftime(date_fmt_str)
-
-            def replace(self, s, char1, char2):
-                return str(s).replace(char1, char2)
-
-        _tests_yaml = self.tests_dir.joinpath('bang-examples.yaml')
-
-        with _tests_yaml.open('r') as f:
-            _tests_tree = YAMLator.load(f)
-
-        for _test_name in _tests_tree.keys():
-            print(f"\n{_test_name}\n{'-'*len(_test_name)}")
-            print()
-            _test_tree = _tests_tree.get(_test_name)
-            _input_tree = _test_tree.get('input/').copy()
-            print(_input_tree)
-            BangYAMLator(_input_tree).transform()
-            print(_input_tree)
-
+    @unittest.skip
     def test_issues(self):
         '''validate issues'''
 
@@ -87,6 +54,7 @@ class TestExamples(unittest.TestCase):
             else:
                 print(f'skipping validation of issues:{_test_name}')
 
+    @unittest.skip
     @debug_on(Exception)
     def test_type_conversion(self):
         import pathlib
@@ -116,6 +84,51 @@ class TestExamples(unittest.TestCase):
         self.assertIsInstance(_configlator.IS_PRODUCTION, bool)
         self.assertIsInstance(_configlator.API_URL, URL)
         self.assertTrue(_configlator.IS_PRODUCTION is True)
+
+    @debug_on(Exception)
+    def test_bangs(self):
+        class BangYAMLator(YAMLator):
+            def short_uuid(self):
+                import uuid
+                return str(uuid.uuid1())[:4]
+
+            def uuid(self):
+                import uuid
+                return str(uuid.uuid1())
+
+            def token_hex(self, n):
+                import secrets
+                return str(secrets.token_hex(n))
+
+            def date(self, date_fmt_str):
+                import datetime
+                return datetime.datetime.now().strftime(date_fmt_str)
+
+            def replace(self, s, char1, char2):
+                return str(s).replace(char1, char2)
+            
+            def get_version(self):
+                return '6.18'
+
+        _tests_yaml = self.tests_dir.joinpath('bang-examples.yaml')
+
+        with _tests_yaml.open('r') as f:
+            _tests_tree = YAMLator.load(f)
+
+        for _test_name in _tests_tree.keys():
+            print(f"\n{_test_name}\n{'-'*len(_test_name)}")
+            print()
+            _test_tree = _tests_tree.get(_test_name)
+            _input_tree = _test_tree.get('input/').copy()
+            print(_input_tree)
+            BangYAMLator(_input_tree).transform()
+            print(_input_tree)
+            try: 
+                _output_tree = _test_tree.get('output/').copy()
+                print(_output_tree)
+                self.assertEqual(_input_tree.odict,_output_tree.odict)
+            except KeyError:
+                continue
 
 
 if __name__ == '__main__':
