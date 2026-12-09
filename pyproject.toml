@@ -43,7 +43,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/ThinkAcademicEnrichment/yamlgator"
 Repository = "https://github.com/ThinkAcademicEnrichment/yamlgator"
-Documentation = "https://github.com/ThinkAcademicEnrichment/yamlgator/blob/main/SPEC.md"
+Documentation = "https://github.com/ThinkAcademicEnrichment/yamlgator/blob/main/yamlgator/lang/SPEC.md"
 Issues = "https://github.com/ThinkAcademicEnrichment/yamlgator/issues"
 
 [tool.poetry]
