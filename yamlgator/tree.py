@@ -2,6 +2,8 @@ import io
 
 from .constants import *
 
+_NOOP = lambda x, y: None
+
 class _DEBUG:
     VISIT = False
     POP = False
@@ -47,6 +49,14 @@ class Tree:
         #this has to be dump(); other functions depend upon this string rep
         # not the same as self.print() !
         return self.dump()
+
+    @staticmethod
+    def _normalize_keychain(entry_keychain):
+        if not entry_keychain:
+            return []
+        if isinstance(entry_keychain, list):
+            return copy(entry_keychain)
+        return entry_keychain.split("/")
 
     def __init__(self,odict_or_tree=None,**kwargs):
         if odict_or_tree is None:
@@ -144,7 +154,15 @@ class Tree:
         if _DEBUG.RESET:
             ic(self.print())
 
-    def visit(self,pre_process=lambda x, y:None, post_process=lambda x, y:None, value_process=lambda x, y:None,reverse=False,entry_keychain=None):
+    def visit(
+            self,
+            pre_process=_NOOP,
+            post_process=_NOOP,
+            value_process=_NOOP,
+            reverse=False,
+            half_reverse=False,
+            entry_keychain=None,
+        ):
         """Traverses the tree using a visitor pattern.
 
         This method walks through the entire tree, executing callbacks at
@@ -203,67 +221,147 @@ class Tree:
               b: 1
             c: 2
         """
-        try:
-            if not reverse:
-                self._visit(self.odict,pre_process,post_process,value_process,None,entry_keychain=entry_keychain)
-            else:
-                self._reverse_visit(self.odict,pre_process,post_process,value_process,None)
-        except TreeVisitRestartException as e:
-            if _DEBUG.VISIT or _DEBUG.ENTRY:
-                ic(e)
-                ic(self.odict)
-            if e.args[0] is not None:
-                _keychain_or_keychain_str = e.args[0]
-                _entry_keychain = copy(_keychain_or_keychain_str) if isinstance(_keychain_or_keychain_str,list) else _keychain_or_keychain_str.split('/')
-                if _DEBUG.ENTRY:
-                    ic(_entry_keychain)
-                self.visit(pre_process, post_process, value_process, reverse,entry_keychain=_entry_keychain)
-            else:
-                self.visit(pre_process, post_process, value_process, reverse)
-        except TreeVisitStopException as e:
-            if _DEBUG.VISIT:
-                ic(e)
-            return
 
-    def _visit(self, node, pre_process=lambda x, y:None, post_process=lambda x, y:None, value_process=lambda x, y:None,keychain=None,entry_keychain=None,process=False):
+        if reverse and half_reverse:
+            raise ValueError("Cannot set both 'reverse' and 'half_reverse' to True.")
+
+        current_entry = self._normalize_keychain(entry_keychain)
+
+        while True:
+            try:
+                if half_reverse:
+                    self._half_reverse(
+                        self.odict,
+                        pre_process=pre_process,
+                        post_process=post_process,
+                        value_process=value_process,
+                        entry_keychain=current_entry,
+                    )
+                else:
+                    self._visit(
+                        self.odict,
+                        pre_process=pre_process,
+                        post_process=post_process,
+                        value_process=value_process,
+                        entry_keychain=current_entry,
+                        reverse=reverse,
+                    )
+                return
+            except TreeVisitRestartException as e:
+                if _DEBUG.VISIT or _DEBUG.ENTRY:
+                    ic(e)
+                    ic(self.odict)
+                restart_target = e.args[0] if e.args else None
+                current_entry = self._normalize_keychain(restart_target)
+                if _DEBUG.ENTRY and current_entry:
+                    ic(current_entry)
+            except TreeVisitStopException as e:
+                if _DEBUG.VISIT:
+                    ic(e)
+                return
+
+    def _visit(
+        self,
+        node,
+        pre_process=_NOOP,
+        post_process=_NOOP,
+        value_process=_NOOP,
+        keychain=None,
+        entry_keychain=None,
+        process=False,
+        reverse=False,
+    ):
         keychain = [] if keychain is None else keychain
         entry_keychain = [] if entry_keychain is None else entry_keychain
+
         if not entry_keychain:
             process = True
-        elif not process and keychain[:len(entry_keychain)] == entry_keychain:
+        elif not process and keychain[: len(entry_keychain)] == entry_keychain:
             process = True
             if _DEBUG.ENTRY:
-                _msg = f"{keychain[:len(entry_keychain)]} == {entry_keychain} "
-                ic(_msg)
+                ic(f"{keychain[:len(entry_keychain)]} == {entry_keychain} ")
                 ic(process)
 
-        if isinstance(node,OrderedDict):
+        if isinstance(node, OrderedDict):
             if process:
-                pre_process(node,copy(keychain))
-            for _child_key in node.keys():
+                pre_process(node, copy(keychain))
+
+            # Snapshot keys after pre_process so newly added keys are visited
+            # and in-place mutations do not raise RuntimeError during iteration.
+            child_keys = list(node.keys())
+            if reverse:
+                child_keys.reverse()
+
+            for _child_key in child_keys:
+                if _child_key not in node:
+                    continue  # Skip keys deleted by an earlier sibling's callback
                 keychain.append(_child_key)
-                self._visit(node.get(_child_key), pre_process, post_process, value_process, copy(keychain),entry_keychain,process)
+                self._visit(
+                    node[_child_key],
+                    pre_process=pre_process,
+                    post_process=post_process,
+                    value_process=value_process,
+                    keychain=copy(keychain),
+                    entry_keychain=entry_keychain,
+                    process=process,
+                    reverse=reverse,
+                )
                 keychain.pop()
+
             if process:
-                post_process(node,copy(keychain))
+                post_process(node, copy(keychain))
         else:
             if process:
-                value_process(node,keychain)
+                value_process(node, copy(keychain))
 
-    def _reverse_visit(self, node,pre_process=lambda x, y:None, post_process=lambda x, y:None, value_process=lambda x, y:None,keychain=None):
-        keychain = [] if keychain is None else keychain
-        if isinstance(node,OrderedDict):
-            pre_process(node,copy(keychain))
-            _node_keys = copy(list(node.keys()))
-            _node_keys.reverse()
-            for _child_key in _node_keys:
-                keychain.append(_child_key)
-                self._reverse_visit(node.get(_child_key), pre_process, post_process, value_process, copy(keychain))
-                keychain.pop()
-            post_process(node,copy(keychain))
-        else:
-            value_process(node,keychain)
+    def _reverse_visit(
+        self,
+        node,
+        pre_process=_NOOP,
+        post_process=_NOOP,
+        value_process=_NOOP,
+        keychain=None,
+        entry_keychain=None,
+    ):
+        self._visit(
+            node,
+            pre_process=pre_process,
+            post_process=post_process,
+            value_process=value_process,
+            keychain=keychain,
+            entry_keychain=entry_keychain,
+            reverse=True,
+        )
 
+    def _half_reverse(
+        self,
+        node,
+        pre_process=_NOOP,
+        post_process=_NOOP,
+        value_process=_NOOP,
+        keychain=None,
+        entry_keychain=None,
+    ):
+        # Pass 1: dictionary order for pre_process and value_process
+        self._visit(
+            node,
+            pre_process=pre_process,
+            post_process=_NOOP,
+            value_process=value_process,
+            keychain=None if keychain is None else copy(keychain),
+            entry_keychain=entry_keychain,
+            reverse=False,
+        )
+        # Pass 2: reverse order over the live (possibly mutated) tree for post_process
+        self._visit(
+            node,
+            pre_process=_NOOP,
+            post_process=post_process,
+            value_process=_NOOP,
+            keychain=None if keychain is None else copy(keychain),
+            entry_keychain=entry_keychain,
+            reverse=True,
+        )
     def keys(self, keychain_or_keychain_str=None):
         """Returns the keys of a node, behaving like dict.keys().
 
