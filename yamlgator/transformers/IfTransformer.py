@@ -122,136 +122,84 @@ class IfKeyTransformer(KeyTransformer,IfBase):
             _groups=(expr.cond_ast, "/" if expr.strip_wrapper else ""),
         )
 
-    def _replace_node_key(self, node, node_key, new_node_key, new_key_value):
+    def _pre_evaluate(self, node, keychain):
+        rebuilt = []
+        changed = False
 
-        if DEBUG.IfKeyTransformer:
-            ic(node_key)
-            ic(new_node_key)
-            ic(new_key_value)
-
-        _node_copy = deepcopy(node)
-        _key_index = list(_node_copy.keys()).index(node_key)
-
-        for _key in list(_node_copy.keys())[:_key_index]:
-            if DEBUG.IfKeyTransformer:
-                _msg = f'moving {_key}'
-                ic(_msg)
-            _value = node.pop(_key)
-            node[_key] = _value
-
-        if DEBUG.IfKeyTransformer:
-            _msg = f'replacing {node_key} with {new_key_value}'
-            ic(_msg)
-
-        _ = node.pop(node_key)
-        if not isinstance(new_key_value,OrderedDict):
-            node[new_node_key] = new_key_value
-        else:
-            for _key in new_key_value.keys():
-                node[_key] = new_key_value.get(_key)
-
-        for _key in list(_node_copy.keys())[_key_index + 1:]:
-            if DEBUG.IfKeyTransformer:
-                _msg = f'moving {_key}'
-                ic(_msg)
-            _value = node.pop(_key)
-            node[_key] = _value
-
-
-    def _pre_evaluate(self,node,keychain):
-        for _node_key in copy(list(node.keys())):
-            # Note: we do not tokenize the key here
-            # an if key should just be a single token
-
-            _token = _node_key
-            _transformed_token = _token
-
-            _m = self._extract(_token)
+        for _node_key, _branches in node.items():
+            # Note: we do not tokenize the key here; an `if` key is a single token
+            _m = self._extract(_node_key)
             if _m is None:
+                rebuilt.append((_node_key, _branches))
                 continue
 
             if DEBUG.IfKeyTransformer:
                 ic(_node_key)
 
-            _parameters = _m.groups()
-            _cond_ast, _forward_slash = _parameters
+            _cond_ast, _forward_slash = _m.groups()
 
-            _transformed_lines = []
-            _transformed_key = []
-            
             if DEBUG.IfKeyTransformer:
-                ic(_cond_ast)
-                ic(_forward_slash)
+                ic(_cond_ast, _forward_slash)
 
-            _node_copy = deepcopy(node)
-            _key_index = list(_node_copy.keys()).index(_node_key)
-            _branches = node.get(_node_key)
-
-            if isinstance(_branches,OrderedDict):
-                assert len(list(_branches.keys())) < 3
-                if not _forward_slash:
-                    _true_branch = OrderedDict({list(_branches.keys())[0]: list(_branches.values())[0]})
-                else:
-                    _true_branch = list(_branches.values())[0]
-                if len(list(_branches.keys())) == 2:
-                    if not _forward_slash:
-                        _false_branch = OrderedDict({list(_branches.keys())[1]:list(_branches.values())[1]})
-                    else:
-                        _false_branch = list(_branches.values())[1]
-                else:
-                    _false_branch = None
+            if isinstance(_branches, OrderedDict):
+                branch_items = list(_branches.items())
+                assert len(branch_items) < 3
+                true_item = branch_items[0] if len(branch_items) >= 1 else None
+                false_item = branch_items[1] if len(branch_items) == 2 else None
             else:
-                _true_branch = _branches
-                _false_branch = None
-
-            if DEBUG.IfKeyTransformer:
-                ic(_branches)
-                ic(_key_index)
-                ic(_forward_slash)
-                ic(_true_branch)
-                ic(_false_branch)
+                true_item = None
+                false_item = None
 
             try:
-                _test_result = eval_condition(_cond_ast, self._resolve_cond_ref, self.context)
+                _test_result = eval_condition(
+                    _cond_ast, self._resolve_cond_ref, self.context
+                )
             except Exception as e:
                 if DEBUG.IfKeyTransformer:
-                    _msg = f'{_m.raw} failed. Returning None'
-                    ic(_msg)
-                    ic(e)
-                return None
+                    ic(f"{_m.raw} failed. Leaving key unchanged", e)
+                rebuilt.append((_node_key, _branches))
+                continue
 
             if DEBUG.IfKeyTransformer:
                 ic(_test_result)
 
             if _test_result is None:
-                return None
+                rebuilt.append((_node_key, _branches))
+                continue
+
+            changed = True
 
             if _test_result:
                 if DEBUG.IfKeyTransformer:
-                    _msg = f'{_m.raw} is TRUE'
-                    ic(_msg)
+                    ic(f"{_m.raw} is TRUE")
 
                 if isinstance(_branches, str):
                     _msg = f"{keychain}/{_node_key} Error!"
                     ic(_msg)
                     raise IfTransformerException(_msg)
 
-                if not _forward_slash:
-                    self._replace_node_key(node,_node_key,list(_branches.keys())[0],_true_branch)
-                else:
-                    self._replace_node_key(node, _node_key, None, _true_branch)
-
+                selected_item = true_item
             else:
                 if DEBUG.IfKeyTransformer:
-                    _msg = f'{_m.raw} is FALSE'
-                    ic(_msg)
-                if _false_branch:
-                    if not _forward_slash:
-                        self._replace_node_key(node, _node_key,list(_branches.keys())[1], _false_branch)
-                    else:
-                        self._replace_node_key(node, _node_key, None, _false_branch)
-                else:
-                    _ = node.pop(_node_key)
+                    ic(f"{_m.raw} is FALSE")
+                selected_item = false_item
+
+            if selected_item is None:
+                # False condition with no else branch: omit key to drop it
+                continue
+
+            selected_key, selected_val = selected_item
+            if not _forward_slash:
+                rebuilt.append((selected_key, selected_val))
+            elif isinstance(selected_val, OrderedDict):
+                # Forward-slash syntax splices the branch's entries directly into `node`
+                rebuilt.extend(selected_val.items())
+            elif selected_val:
+                rebuilt.append((selected_key, selected_val))
+
+        if changed:
+            node.clear()
+            node.update(rebuilt)
 
 
 class IfKeyTransformerUtility(IfKeyTransformer):
